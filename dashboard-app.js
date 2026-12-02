@@ -96,7 +96,7 @@
       callback: token => {
         captchaTokens[kind] = token;
         button.disabled = false;
-        if (kind === "entry") button.textContent = "Continue to ER:LC dashboard";
+        if (kind === "entry") button.textContent = "Continue to Discord Bot Dashboard";
         if (kind === "entry") captchaMessage("entry", "Check complete. Continue to the staff dashboard.");
       },
       "expired-callback": () => { captchaTokens[kind] = ""; button.disabled = true; },
@@ -524,7 +524,7 @@
     const button=$("#entryContinueButton");
     button.disabled=true;
     button.textContent="Preparing security check…";
-    entryMessage("Complete the bot check each time you open staff or ER:LC dashboard access.");
+    entryMessage("Complete the bot check each time you open the Discord Bot Dashboard.");
     renderCaptcha("entry").then(()=>{
       if(!captchaTokens.entry)button.textContent="Complete the check to continue";
     }).catch(error=>{

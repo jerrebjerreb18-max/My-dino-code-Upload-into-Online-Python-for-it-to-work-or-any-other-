@@ -13,7 +13,10 @@
 </style>
 <style>@media(max-width:850px){.staff-access-grid{grid-template-columns:1fr}.staff-approved{grid-column:auto}}.workspace-picker { margin: 0.75rem 0 1.25rem; }
 .workspace-picker small { color: var(--muted, #a5b0bc); }
-.workspace-picker select { width: 100%; }
+.workspace-picker select, #gateWorkspace select, #logChannels select, #botTicketSettings select {
+  width: 100%; min-width: 0; min-height: 36px; border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 9px; color: var(--text); background: var(--panel2);
+}
 .overview-roster { width: 100%; }
 .guild-settings-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .guild-settings-actions { margin-top: 1.1rem; }
@@ -66,6 +69,7 @@
       </div>
       <p class="nav-label nav-gap">Community tools</p><div class="nav-group">
         <button class="nav-item" data-page="shifts" id="shiftsNav"><span class="nav-icon">◷</span>Shifts</button>
+        <button class="nav-item" data-page="bot" id="botDashboardNav" hidden><span class="nav-icon">◎</span>CommunityDesk</button>
         <button class="nav-item" data-page="roles" id="rolesNav" hidden><span class="nav-icon">⚿</span>Roles &amp; logs</button>
         <button class="nav-item" data-page="commands"><span class="nav-icon">⌘</span>Command library<span class="badge" id="commandCount">—</span></button>
         <button class="nav-item" data-page="connection" id="serverConnectionNav" hidden><span class="nav-icon">🔌</span>Connect ER:LC</button>
@@ -108,6 +112,16 @@
             <article class="card form-card"><h2>Discord log channels</h2><p>Choose a private channel in this server for each type of bot log. Deny View Channel for @everyone before choosing a channel. Dashboard actions have no activity log.</p><div class="form-grid" id="logChannels"></div></article>
           </div>
           <div class="hero-actions guild-settings-actions"><button type="submit" class="btn primary" id="saveGuildSettings" disabled>Save server settings</button><p class="muted" id="guildSettingsStatus" role="status"></p></div>
+        </form>
+      </section>
+      <section class="page" id="page-bot" data-title="CommunityDesk">
+        <div class="page-head"><div><h1>CommunityDesk</h1><p class="sub" id="botWorkspace">Manage the bot in the selected Discord server.</p></div><a class="btn" id="openBotGuild" target="_blank" rel="noopener noreferrer">Open Discord ↗</a></div>
+        <form id="botSettings">
+          <div class="grid guild-settings-grid">
+            <article class="card form-card"><h2>Modules</h2><p>Choose which features run in this server.</p><div id="botModules"></div></article>
+            <article class="card form-card"><h2>Private tickets</h2><p>Choose an existing staff role and a private archive. Members can open a ticket with the <strong>ticket</strong> command in Discord.</p><div id="botTicketSettings"></div></article>
+          </div>
+          <div class="hero-actions guild-settings-actions"><button type="submit" class="btn primary" id="saveBotSettings" disabled>Save bot settings</button><button type="button" class="btn" data-page="roles">Manage log channels</button><p class="muted" id="botSettingsStatus" role="status"></p></div>
         </form>
       </section>
       <section class="page" id="page-commands" data-title="Command library"><div class="page-head"><div><h1>Command library</h1><p class="sub">Open the tools available to you in this server.</p></div><input class="search" id="commandSearch" aria-label="Find a command" placeholder="Find a command…"></div><div class="library-grid" id="commandLibrary"></div></section>

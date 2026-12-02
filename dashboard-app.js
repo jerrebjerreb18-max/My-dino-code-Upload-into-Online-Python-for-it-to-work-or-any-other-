@@ -158,7 +158,7 @@
     if(currentAccess&&((name==="moderation"||name==="bans")&&!currentAccess.canModerate)){name="overview";toast("This page requires the Discord Staff role.","error");}
     if(currentAccess&&name==="staff-access"&&(!currentAccess.isOwner || currentAccess.usesJoinCodes===false)){name="overview";}
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
-    if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to configure roles and log channels.","error");}
+    if(currentAccess&&["roles","bot"].includes(name)&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to change this server’s settings.","error");}
     $$(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
     $$(".nav-item").forEach(node=>node.classList.toggle("active",node.dataset.page===name));
     $("#crumbName").textContent=pageTitle(name);
@@ -166,6 +166,7 @@
     $("#sidebar").classList.remove("open");
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="roles") loadSettings();
+    if(name==="bot") loadBotSettings();
   }
   const fmt=value=>Number.isFinite(Number(value))?String(value):"—";
   const now=()=>new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
@@ -199,6 +200,9 @@
     return '<div class="table-wrap"><table><thead><tr><th>Player</th><th>Roblox ID</th><th>Team</th><th>Permission</th></tr></thead><tbody>'+list.map(p=>'<tr><td class="player-name">'+esc(p.name)+'</td><td class="mono">'+esc(p.id)+'</td><td>'+esc(p.team||"—")+'</td><td>'+esc(p.permission||"—")+'</td></tr>').join("")+'</tbody></table></div>';
   }
   async function loadServer() {
+    $("#playersTable").replaceChildren();
+    $("#overviewRoster").replaceChildren();
+    $("#rosterCount").textContent = "—";
     if(!await loadHealth())return;
     try {const data=await api("/api/players");const players=data.players||[];$("#playersTable").innerHTML=playersHtml(players);$("#overviewRoster").innerHTML=playersHtml(players,5);$("#rosterCount").textContent=players.length+" player"+(players.length===1?"":"s");}
     catch(error){if(error.name!=="AbortError")$("#playersTable").innerHTML='<div class="empty"><strong>Could not load roster</strong>'+esc(error.message)+'</div>';}
@@ -211,7 +215,7 @@
   function applyBanSearch(){const q=$("#banSearch").value.toLowerCase();$$("#bansTable tbody tr").forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));}
   async function loadBans() {
     try{const data=await api("/api/bans");const bans=data.bans||[];$("#bansTable").innerHTML=bansHtml(bans);$("#banCount").textContent=bans.length+" record"+(bans.length===1?"":"s");$("#statBans").textContent=String(bans.length);applyBanSearch();}
-    catch(error){if(error.name==="AbortError")return;$("#bansTable").innerHTML='<div class="empty"><strong>Could not load ban list</strong>'+esc(error.message)+'</div>';$("#statBans").textContent="—";}
+    catch(error){if(error.name==="AbortError")return;$("#bansTable").innerHTML='<div class="empty"><strong>Could not load ban list</strong>'+esc(error.message)+'</div>';$("#banCount").textContent="—";$("#statBans").textContent="—";}
   }
   function canOpenCommand(item) {
     return !item.permission || currentAccess?.[item.permission] === true;
@@ -294,6 +298,72 @@
     try {
       showSettings(await request("/api/settings", sessionToken, "PUT", { rolePermissions, logChannels }));
       status.textContent = "Server settings saved.";
+    } catch (error) {
+      if (error.name !== "AbortError") status.textContent = error.message;
+    } finally {
+      if (guildId === activeGuildId) button.disabled = false;
+    }
+  });
+  const moduleLabels = {
+    leveling: ["Leveling", "Award XP for eligible messages. Members keep the XP they already earned."],
+    raidProtection: ["Raid protection", "Filter message floods and mass mentions. Send join alerts to this server’s moderation log if enabled."],
+    shifts: ["Staff shifts", "Allow staff to start new shifts. Active shifts can still be ended."],
+    ticketAI: ["AI ticket replies", "Answer text questions in open tickets. Automatic replies still require the opener to opt in."],
+  };
+  function showBotSettings(data) {
+    if (String(data.guildId) !== activeGuildId) return;
+    $("#botModules").innerHTML = Object.entries(moduleLabels).map(([key,[label, help]]) =>
+      '<fieldset class="role-grant"><legend>'+esc(label)+'</legend><label class="check-label"><input name="'+key+
+      '" type="checkbox"'+(data.modules[key] ? " checked" : "")+'> Enabled</label><p class="hint">'+esc(help)+'</p></fieldset>'
+    ).join("");
+    const root = $("#botTicketSettings");
+    if (!data.canManageTickets) {
+      root.textContent = "A Discord administrator can set the staff role and transcript archive.";
+    } else {
+      root.innerHTML = '<div class="form-grid"><div class="field full"><label for="botArchive">Transcript archive</label><select name="archive" id="botArchive">'+
+        option("", "Use Discord setup", !data.ticket) + data.archives.map(archive =>
+          option(archive.id, "#"+archive.name+" · "+(data.roles.find(role => role.id === archive.staffRole)?.name || "Staff"),
+            archive.id === data.ticket?.archiveChannel)
+        ).join("")+'</select><p class="hint">Deny View Channel for @everyone and allow one staff role and the bot. Give the bot permission to send messages, embed links, attach files, and read history. The selected archive determines the staff role for new tickets.</p></div></div>';
+      const archive = $("#botArchive");
+      if (data.ticket && !data.archives.some(channel => channel.id === data.ticket.archiveChannel && channel.staffRole === data.ticket.staffRole)) {
+        archive.add(new Option("Saved archive is unavailable", data.ticket.archiveChannel, true, true));
+      }
+      archive.dataset.roles = JSON.stringify(Object.fromEntries(data.archives.map(channel => [channel.id, channel.staffRole])));
+      archive.dataset.initial = archive.value;
+    }
+    $("#saveBotSettings").disabled = false;
+  }
+  async function loadBotSettings() {
+    $("#saveBotSettings").disabled = true;
+    $("#botModules").replaceChildren();
+    $("#botTicketSettings").replaceChildren();
+    const status = $("#botSettingsStatus");
+    status.textContent = "Loading bot settings…";
+    try {
+      showBotSettings(await request("/api/bot/settings", sessionToken));
+      status.textContent = "";
+    } catch (error) {
+      if (error.name !== "AbortError") status.textContent = error.message;
+    }
+  }
+  $("#botSettings").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("#saveBotSettings");
+    if (!currentAccess?.canManageSettings || button.disabled) return;
+    const status = $("#botSettingsStatus");
+    const values = new FormData(event.currentTarget);
+    const body = { modules: Object.fromEntries(Object.keys(moduleLabels).map(key => [key, values.has(key)])) };
+    const archive = $("#botArchive");
+    if (archive && archive.value !== archive.dataset.initial) {
+      body.ticket = archive.value ? { archiveChannel: archive.value, staffRole: JSON.parse(archive.dataset.roles)[archive.value] } : null;
+    }
+    button.disabled = true;
+    const guildId = activeGuildId;
+    status.textContent = "Saving…";
+    try {
+      showBotSettings(await request("/api/bot/settings", sessionToken, "PUT", body));
+      status.textContent = "Saved. The bot applies changes within about 30 seconds.";
     } catch (error) {
       if (error.name !== "AbortError") status.textContent = error.message;
     } finally {
@@ -393,6 +463,9 @@
       $("#serverConnectionNav").hidden=!currentAccess.canManageSettings;
       $("#ownerConnectButton").hidden=!currentAccess.canManageSettings;
       $("#rolesNav").hidden=!currentAccess.canManageSettings;
+      $("#botDashboardNav").hidden=!currentAccess.canManageSettings;
+      $("#botWorkspace").textContent="Manage the bot in "+currentAccess.guildName+".";
+      $("#openBotGuild").href="https://discord.com/channels/"+encodeURIComponent(activeGuildId);
       $("#shiftLogSettings").hidden=!currentAccess.canManageSettings;
       $$("[data-page='moderation'],[data-page='bans']").forEach(node=>node.hidden=!currentAccess.canModerate);
       $("[data-action='check-ban']").hidden=!currentAccess.canModerate;
@@ -426,7 +499,7 @@
       $("#toast").textContent = "";
       $("#toast").className = "toast";
       for (const form of $$("[data-moderation-form], [data-lookup-form]")) form.reset();
-      for (const id of ["lookupResult", "overviewRoster", "playersTable", "bansTable", "roleGrants", "logChannels", "pendingRequests", "approvedMembers", "activeCode"]) {
+      for (const id of ["lookupResult", "overviewRoster", "playersTable", "bansTable", "roleGrants", "logChannels", "botModules", "botTicketSettings", "botSettingsStatus", "pendingRequests", "approvedMembers", "activeCode"]) {
         $("#"+id).replaceChildren();
       }
       for (const id of ["overviewPlayers", "overviewCapacity", "overviewUpdated", "statPlayers", "statBans", "serverPagePlayers", "serverPageCapacity", "serverPageUpdated", "navPlayers", "rosterCount", "banCount", "requestCount", "statStatus", "apiState", "connectionLabel", "serverPageStatus", "sideServerState", "guildSettingsStatus", "apiConnectionStatus"]) {
@@ -460,11 +533,17 @@
     });
   }
   async function initializeAccess(){
+    if(location.hash==="#bot") sessionStorage.setItem("pm_dashboard_section","bot");
     const fragment=new URLSearchParams(location.hash.replace(/^#/, ""));
     const returned=fragment.get("pm_session");
     const loginFlow=Boolean(returned&&sessionStorage.getItem("pm_login_flow_started")==="1");
     sessionStorage.removeItem("pm_login_flow_started");
-    if(returned){sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);history.replaceState(null,"",location.pathname+location.search);}
+    if(returned){
+      sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);
+      const section=sessionStorage.getItem("pm_dashboard_section")==="bot" ? "#bot" : "";
+      history.replaceState(null,"",location.pathname+location.search+section);
+    }
+    if(returned||sessionToken) sessionStorage.removeItem("pm_dashboard_section");
     else sessionToken=sessionStorage.getItem("pm_discord_session")||"";
     if(sessionToken&&!loginFlow){showEntryGate();return;}
     await loadDashboardAccess();

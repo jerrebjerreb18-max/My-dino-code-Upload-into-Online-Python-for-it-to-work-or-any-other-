@@ -48,6 +48,7 @@ Open [https://potentialmillionaires.xyz/dashboard.html](https://potentialmillion
 - Website moderation requires explicit confirmation, role authorization, and a per-guild cooldown. Website activity is never posted to Discord. The bot handles optional Discord activity logs in the corresponding guild.
 - The Worker encrypts ER:LC keys in D1 using `ERLC_KEY_ENCRYPTION_SECRET`. Existing single-server keys are available only in the configured home guild. Connect the ER:LC integration in each additional guild.
 - Discord and the dashboard use the same saved connection. The bot authenticates the internal bridge by signing bounded requests with the Discord bot token. The Worker rechecks membership and permissions and rejects duplicate mutation signatures. The bridge never returns the saved key.
+- The CommunityDesk page works without an ER:LC connection. Members with Manage Server can switch leveling, raid protection, new shifts, and ticket AI on or off. Only an administrator may set the staff role and transcript archive. Create or choose a private text channel that denies View Channel for @everyone, explicitly allows one staff role, and gives the bot View Channel, Send Messages, Embed Links, Attach Files, and Read Message History. The bot also needs Manage Channels to open private tickets.
 
 ## Later deployments
 

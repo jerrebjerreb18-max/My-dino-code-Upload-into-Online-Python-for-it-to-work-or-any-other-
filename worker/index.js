@@ -10,6 +10,8 @@ const VIEW_CHANNEL = 1n << 10n;
 const SEND_MESSAGES = 1n << 11n;
 const ROLE_GRANTS = ["monitor", "moderate", "ban"];
 const LOG_CHANNELS = ["shift_logs", "command_logs", "moderation_logs"];
+const BOT_MODULES = ["leveling", "raidProtection", "shifts", "ticketAI"];
+const ARCHIVE_PERMISSIONS = 1n << 14n | 1n << 15n | 1n << 16n;
 const BOT_BRIDGE_PATH = "/internal/discord/erlc";
 const SESSION_TTL = 6 * 60 * 60 * 1000;
 const JOIN_CODE_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -558,7 +560,7 @@ async function erlcRequest(env, guildId, path, options = {}, overrideKey = "") {
 
 function channelBits(guild, channel, member) {
   let bits = guildPermissions(guild, member);
-  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES;
+  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS;
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   function apply(deny, allow) {
     bits = (bits & ~deny) | allow;
@@ -604,7 +606,67 @@ async function settingsChoices(env, session) {
   return {
     roles: guild.roles.filter(role => role.id !== guild.id && SNOWFLAKE.test(role.id || "")).map(toOption),
     channels: eligible.map(toOption),
+    archiveChoices: eligible.map(channel => ({
+      ...toOption(channel),
+      staffRoles: (channel.permission_overwrites || []).filter(row => row.type === 0 && row.id !== guild.id
+        && Boolean(permissionBits(row.allow) & VIEW_CHANNEL)).map(row => row.id),
+      safe: (channel.permission_overwrites || []).some(row => row.id === guild.id && row.type === 0
+        && Boolean(permissionBits(row.deny) & VIEW_CHANNEL))
+        && !(channel.permission_overwrites || []).some(row => row.type === 1 && row.id !== bot.id
+          && Boolean(permissionBits(row.allow) & VIEW_CHANNEL))
+        && (channelBits(guild, channel, member) & ARCHIVE_PERMISSIONS) === ARCHIVE_PERMISSIONS,
+    })),
+    staffRoles: guild.roles.filter(role => role.id !== guild.id && !role.managed && SNOWFLAKE.test(role.id || "")).map(toOption),
   };
+}
+
+async function readBotSettings(env, guildId) {
+  const row = await privateSetting(env, "BOT_SETTINGS:" + guildId);
+  const saved = parseJson(row?.value, null) || {};
+  const modules = Object.fromEntries(BOT_MODULES.map(name => [name, saved.modules?.[name] !== false]));
+  const ticket = saved.ticket;
+  return {
+    modules,
+    ticket: SNOWFLAKE.test(ticket?.staffRole || "") && SNOWFLAKE.test(ticket?.archiveChannel || "")
+      ? { staffRole: ticket.staffRole, archiveChannel: ticket.archiveChannel }
+      : null,
+  };
+}
+
+async function botSettings(request, env) {
+  const session = await requireSettings(request, env);
+  const guildId = session.guild.id;
+  const canManageTickets = session.isOwner || Boolean(guildPermissions(session.guild, session.member) & ADMINISTRATOR);
+  let settings = await readBotSettings(env, guildId);
+  const choices = canManageTickets ? await settingsChoices(env, session) : null;
+  const roles = choices?.staffRoles ?? [];
+  const archives = choices?.archiveChoices.filter(channel => channel.safe && channel.staffRoles.length === 1)
+    .map(channel => ({ id: channel.id, name: channel.name, staffRole: channel.staffRoles[0] })) ?? [];
+  if (request.method === "PUT") {
+    const body = await readJson(request);
+    if (!plainObject(body.modules) || Object.keys(body.modules).length !== BOT_MODULES.length
+        || !BOT_MODULES.every(name => typeof body.modules[name] === "boolean")) {
+      throw new HttpError(400, "Provide valid CommunityDesk module switches.");
+    }
+    let ticket = settings.ticket;
+    if (Object.hasOwn(body, "ticket")) {
+      if (!canManageTickets) throw new HttpError(403, "Discord Administrator is required to change ticket access.");
+      const { staffRole, archiveChannel } = body.ticket || {};
+      if (body.ticket === null) {
+        ticket = null;
+      } else {
+        if (!roles.some(role => role.id === staffRole)
+            || !archives.some(channel => channel.id === archiveChannel && channel.staffRole === staffRole)) {
+          throw new HttpError(400, "Select a private archive that only the bot and selected staff role can view.");
+        }
+        ticket = { staffRole, archiveChannel };
+      }
+    }
+    settings = { modules: body.modules, ticket };
+    await writePrivateSetting(env, "BOT_SETTINGS:" + guildId, JSON.stringify(settings));
+  }
+  return json({ guildId, modules: settings.modules, canManageTickets, roles, archives,
+    ticket: canManageTickets ? settings.ticket : null });
 }
 
 async function dashboardSettings(request, env) {
@@ -693,8 +755,8 @@ async function botBridge(request, env) {
   if (typeof id !== "string" || !SNOWFLAKE.test(id)) throw new HttpError(400, "Select a valid Discord server.");
   if (body.action === "settings") {
     await fetchGuild(env, id);
-    const { logChannels } = await readGuildSettings(env, id);
-    return json({ logChannels });
+    const [{ logChannels }, botSettings] = await Promise.all([readGuildSettings(env, id), readBotSettings(env, id)]);
+    return json({ logChannels, botSettings });
   }
   const actorId = body.actor_id;
   if (typeof actorId !== "string" || !SNOWFLAKE.test(actorId)) throw new HttpError(400, "The bot request has no Discord actor.");
@@ -744,6 +806,7 @@ async function handleApi(request, env, url) {
 
   if (request.method === "GET" && url.pathname === "/api/access") return json(accessSummary(await getSession(request, env)));
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/settings") return dashboardSettings(request, env);
+  if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/bot/settings") return botSettings(request, env);
 
   if (request.method === "POST" && url.pathname === "/api/membership/requests") {
     const session = await getSession(request, env);

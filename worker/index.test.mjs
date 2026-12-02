@@ -15,6 +15,9 @@ const ROLE = "300000000000000001";
 const HOME_LOG = "400000000000000001";
 const OTHER_LOG = "400000000000000002";
 const PUBLIC = "400000000000000003";
+const OTHER_ARCHIVE = "400000000000000004";
+const MANAGER = "200000000000000005";
+const MANAGER_ROLE = "300000000000000002";
 const origin = "https://potentialmillionaires.xyz";
 const testToken = "fixture-bot-token";
 const testSecret = "fixture-encryption-secret-at-least-32-characters";
@@ -69,6 +72,7 @@ function fixture(t) {
     [`${OTHER}/${STAFF}`, []],
     [`${HOME}/${BOT}`, [ROLE]],
     [`${OTHER}/${BOT}`, []],
+    [`${OTHER}/${MANAGER}`, [MANAGER_ROLE]],
   ]);
   const originalFetch = globalThis.fetch;
   t.after(() => {
@@ -93,6 +97,7 @@ function fixture(t) {
     const roles = [
       { id, name: "@everyone", permissions: "3072" },
       { id: ROLE, name: "Team Lead", permissions: "0" },
+      { id: MANAGER_ROLE, name: "Server manager", permissions: "32" },
     ];
     if (!kind) return Response.json({ id, name: id === HOME ? "Home Discord" : "Other Discord", owner_id: OWNER, roles });
     if (kind === "members") {
@@ -106,6 +111,14 @@ function fixture(t) {
           permission_overwrites: [{ id, type: 0, deny: "1024", allow: "0" }, { id: BOT, type: 1, deny: "0", allow: "3072" }],
         },
         { guild_id: id, id: PUBLIC, name: "general", type: 0, permission_overwrites: [] },
+        ...(id === OTHER ? [{
+          guild_id: id, id: OTHER_ARCHIVE, name: "ticket-archive", type: 0,
+          permission_overwrites: [
+            { id, type: 0, deny: "1024", allow: "0" },
+            { id: ROLE, type: 0, deny: "0", allow: "66560" },
+            { id: BOT, type: 1, deny: "0", allow: "117760" },
+          ],
+        }] : []),
       ]);
     }
     throw new Error("Unexpected Discord route in fixture.");
@@ -203,4 +216,27 @@ test("dashboard commands and signed bot commands use the same tenant checks with
   assert.equal((await bridge(body, { timestamp })).status, 409);
   assert.deepEqual(erlcCalls.filter(call => call.path === "/v2/server/command").map(call => call.key), ["other-key", "home-key"]);
   assert.ok(discordCalls.every(call => call.method === "GET" && !call.path.includes("/messages")));
+});
+
+test("CommunityDesk settings work without ER:LC and keep ticket access admin-only", async t => {
+  const { session, web, bridge, discordCalls, erlcCalls } = fixture(t);
+  const owner = session(OWNER, "a");
+  const staff = session(STAFF, "b");
+  const manager = session(MANAGER, "d");
+  const home = "/api/bot/settings?guild_id=" + HOME;
+  const other = "/api/bot/settings?guild_id=" + OTHER;
+  const modules = { leveling: false, raidProtection: true, shifts: false, ticketAI: false };
+  const ticket = { staffRole: ROLE, archiveChannel: OTHER_ARCHIVE };
+  assert.equal((await web(staff, other)).status, 403);
+  assert.equal((await web(manager, other, "PUT", { modules, ticket })).status, 403);
+  assert.equal((await web(manager, other, "PUT", { modules })).status, 200);
+  assert.equal((await web(owner, home, "PUT", { modules, ticket })).status, 400);
+  assert.equal((await web(owner, other, "PUT", { modules, ticket: { ...ticket, archiveChannel: PUBLIC } })).status, 400);
+  assert.equal((await web(owner, other, "PUT", { modules, ticket: { ...ticket, staffRole: MANAGER_ROLE } })).status, 400);
+  assert.deepEqual((await web(owner, other, "PUT", { modules, ticket })).body.ticket, ticket);
+  assert.equal((await web(manager, other)).body.ticket, null);
+  assert.deepEqual((await bridge({ guild_id: OTHER, action: "settings" })).body.botSettings, { modules, ticket });
+  assert.equal((await bridge({ guild_id: HOME, action: "settings" })).body.botSettings.modules.leveling, true);
+  assert.equal(erlcCalls.length, 0);
+  assert.ok(discordCalls.every(call => call.method === "GET"));
 });

@@ -40,7 +40,10 @@
       <div>
         <h1 id="support-title">Discord support</h1>
         <p>Find the right command, contact the team privately, or learn how to apply for staff.</p>
-        <a class="button button-primary" data-config-link="discordInviteUrl" data-unavailable-label="Discord invite" href="https://discord.gg/gS5AQm9hzQ">Open our Discord</a>
+        <div class="support-start" aria-label="CommunityDesk links">
+          <a class="button button-primary" href="dashboard.html#bot">Open bot dashboard</a>
+          <a class="button button-outline" href="https://discord.com/oauth2/authorize?client_id=1568360900648243281&amp;scope=bot%20applications.commands&amp;permissions=117760">Add CommunityDesk</a>
+        </div>
       </div>
       <nav class="support-start" aria-label="Popular support topics">
         <a href="#private-ticket"><strong>Open a private ticket</strong><span>Ask for help from the support team</span></a>
@@ -75,7 +78,7 @@
       <div class="support-guides" id="support-guides">
         <article class="support-guide" id="private-ticket" data-topic="support" data-search="help error broken contact support panel">
           <div class="support-guide-heading"><h3>Open a private ticket</h3><a href="#private-ticket" aria-label="Link to Open a private ticket">Guide link</a></div>
-          <p>Find the <strong>Support</strong> panel in our Discord and choose the category that fits. Explain what happened and what you tried before you contacted us.</p>
+          <p>Use <code>/ticket</code> in a server with private tickets configured, or choose a category in its <strong>Support</strong> panel. Explain what happened and what you tried.</p>
           <p>Keep login details, tokens, and other secrets out of your ticket.</p>
         </article>
         <article class="support-guide" id="ai-replies" data-topic="support" data-search="bot automated opt in opt out help OpenAI">

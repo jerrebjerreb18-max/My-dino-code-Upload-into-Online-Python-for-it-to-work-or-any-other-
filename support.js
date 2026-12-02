@@ -53,32 +53,6 @@
   filterGuides();
   revealLinkedGuide();
 
-  const copyStatus = document.getElementById("guide-copy-status");
-  document.querySelectorAll("[data-copy-command]").forEach((button) => {
-    const code = button.parentElement.querySelector("code");
-    let resetLabel;
-    button.hidden = false;
-    button.addEventListener("click", async () => {
-      window.clearTimeout(resetLabel);
-      let copied = false;
-      try {
-        await navigator.clipboard.writeText(code.textContent);
-        copied = true;
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(code);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
-      copyStatus.textContent = copied
-        ? `Copied ${code.textContent}`
-        : "Clipboard access unavailable. Select and copy the command manually.";
-      button.textContent = copied ? "Copied" : "Copy manually";
-      resetLabel = window.setTimeout(() => { button.textContent = "Copy"; }, 2600);
-    });
-  });
-
   const checklist = document.getElementById("application-checklist");
   const checklistCount = document.getElementById("checklist-count");
   const checks = [...checklist.children].map((item) => {

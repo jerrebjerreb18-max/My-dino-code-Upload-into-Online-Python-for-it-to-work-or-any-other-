@@ -1,16 +1,20 @@
 const DISCORD_API = "https://discord.com/api/v10";
 const ERLC_API = "https://api.erlc.gg";
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-const DEFAULT_LOG_CHANNEL = "1568344574714191882";
 const DEFAULT_STAFF_ROLE = "1568344466375442604";
 const DEFAULT_HR_ROLE = "1568344448612569119";
+const SNOWFLAKE = /^\d{15,22}$/;
+const ADMINISTRATOR = 1n << 3n;
+const MANAGE_GUILD = 1n << 5n;
+const VIEW_CHANNEL = 1n << 10n;
+const SEND_MESSAGES = 1n << 11n;
+const ROLE_GRANTS = ["monitor", "moderate", "ban"];
+const LOG_CHANNELS = ["shift_logs", "command_logs", "moderation_logs"];
+const BOT_BRIDGE_PATH = "/internal/discord/erlc";
 const SESSION_TTL = 6 * 60 * 60 * 1000;
 const JOIN_CODE_TTL = 7 * 24 * 60 * 60 * 1000;
 const JOIN_CODE_LIMIT = 50;
 const encoder = new TextEncoder();
-let guildIdCache = "";
-let guildInfoCache = null;
-let guildInfoCacheAt = 0;
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -29,14 +33,14 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
-async function readJson(request, maxBytes = 4096) {
+async function readBody(request, maxBytes = 4096) {
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (declaredLength > maxBytes) throw new HttpError(413, "The request is too large.");
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
     throw new HttpError(415, "Send this request as JSON.");
   }
   const reader = request.body?.getReader();
-  if (!reader) return {};
+  if (!reader) return "";
   const chunks = [];
   let totalBytes = 0;
   while (true) {
@@ -52,11 +56,18 @@ async function readJson(request, maxBytes = 4096) {
   const bytes = new Uint8Array(totalBytes);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  let text;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { throw new HttpError(400, "Request body must be valid UTF-8 JSON."); }
-  try { return text ? JSON.parse(text) : {}; }
-  catch { throw new HttpError(400, "Invalid request body."); }
+}
+
+function jsonObject(text) {
+  const body = parseJson(text, null);
+  if (!plainObject(body)) throw new HttpError(400, "Invalid request body.");
+  return body;
+}
+
+async function readJson(request, maxBytes = 4096) {
+  return jsonObject(await readBody(request, maxBytes));
 }
 
 function turnstileConfigured(env) {
@@ -107,14 +118,14 @@ function allowedOrigins(env) {
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = allowedOrigins(env);
-  const headers = { vary: "Origin", "access-control-allow-methods": "GET, POST, DELETE, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400" };
+  const headers = { vary: "Origin", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400" };
   if (allowed.has(origin)) headers["access-control-allow-origin"] = origin;
   return headers;
 }
 
-function safeMessage(value, env, extraSecret = "") {
+function safeMessage(value, env) {
   let result = String(value || "");
-  for (const secret of [extraSecret, env.ERLC_SERVER_KEY, env.DISCORD_BOT_TOKEN, env.DISCORD_OAUTH_CLIENT_SECRET]) {
+  for (const secret of [env.DISCORD_BOT_TOKEN, env.DISCORD_OAUTH_CLIENT_SECRET, env.ERLC_KEY_ENCRYPTION_SECRET]) {
     if (secret) result = result.split(String(secret)).join("[redacted]");
   }
   return result.replaceAll("@", "@\u200b").replaceAll("`", "ˋ").slice(0, 500);
@@ -122,6 +133,10 @@ function safeMessage(value, env, extraSecret = "") {
 
 function parseJson(text, fallback = {}) {
   try { return text ? JSON.parse(text) : fallback; } catch { return fallback; }
+}
+
+function plainObject(value) {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
 function bytesToHex(bytes) {
@@ -212,43 +227,101 @@ async function botRequest(env, path, options = {}) {
   return discordRequest(path, token, "Bot", options);
 }
 
-async function guildId(env) {
-  const configured = String(env.DISCORD_GUILD_ID || "").trim();
-  if (configured) {
-    if (!/^\d{15,22}$/.test(configured)) throw new HttpError(503, "DISCORD_GUILD_ID must be the numeric Discord server ID.");
-    return configured;
-  }
-  if (guildIdCache) return guildIdCache;
-  const channelId = String(env.DISCORD_LOG_CHANNEL_ID || DEFAULT_LOG_CHANNEL).trim();
-  if (!/^\d{15,22}$/.test(channelId)) throw new HttpError(503, "Set a numeric DISCORD_GUILD_ID backend variable.");
-  try {
-    const channel = await botRequest(env, "/channels/" + encodeURIComponent(channelId));
-    if (!/^\d{15,22}$/.test(String(channel.guild_id || ""))) throw new Error("missing guild id");
-    guildIdCache = String(channel.guild_id);
-    return guildIdCache;
-  } catch {
-    throw new HttpError(503, "Set DISCORD_GUILD_ID in the backend, or give the bot access to the configured staff-log channel so the server ID can be detected.");
-  }
+function homeGuildId(env) {
+  const id = String(env.DISCORD_GUILD_ID || "").trim();
+  if (!SNOWFLAKE.test(id)) throw new HttpError(503, "Configure the home Discord server ID.");
+  return id;
 }
 
-async function guildInfo(env) {
-  const id = await guildId(env);
-  const ownerOverride = String(env.DISCORD_OWNER_ID || "").trim();
-  if (ownerOverride && !/^\d{15,22}$/.test(ownerOverride)) throw new HttpError(503, "DISCORD_OWNER_ID must be a numeric Discord user ID.");
-  if (guildInfoCache && Date.now() - guildInfoCacheAt < 300000 && guildInfoCache.id === id) {
-    return { ...guildInfoCache, ownerId: ownerOverride || guildInfoCache.ownerId };
-  }
-  const guild = await botRequest(env, "/guilds/" + encodeURIComponent(id));
-  const result = { id, ownerId: ownerOverride || String(guild.owner_id || ""), name: String(guild.name || "Potential Millionaires") };
-  if (!/^\d{15,22}$/.test(result.ownerId)) throw new HttpError(503, "Could not verify the Discord server owner. Configure DISCORD_OWNER_ID in the backend.");
-  guildInfoCache = result;
-  guildInfoCacheAt = Date.now();
-  return result;
+function permissionBits(value) {
+  return typeof value === "string" && /^\d{1,32}$/.test(value) ? BigInt(value) : 0n;
 }
 
-async function guildMember(env, userId) {
-  const id = await guildId(env);
-  return botRequest(env, "/guilds/" + encodeURIComponent(id) + "/members/" + encodeURIComponent(userId));
+function guildPermissions(guild, member) {
+  const ids = new Set([guild.id, ...member.roles]);
+  return guild.roles.reduce((bits, role) => ids.has(role.id) ? bits | permissionBits(role.permissions) : bits, 0n);
+}
+
+async function privateSetting(env, key) {
+  return env.DB.prepare("SELECT value FROM private_settings WHERE key = ?").bind(key).first();
+}
+
+async function writePrivateSetting(env, key, value) {
+  return env.DB.prepare("INSERT INTO private_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(key, value, Date.now()).run();
+}
+
+async function readGuildSettings(env, guildId) {
+  const row = await privateSetting(env, "GUILD_SETTINGS:" + guildId);
+  const parsed = parseJson(row?.value, null);
+  const settings = plainObject(parsed) ? parsed : {};
+  const rolePermissions = plainObject(settings.rolePermissions) ? settings.rolePermissions : {};
+  const logChannels = Object.fromEntries(LOG_CHANNELS.map(key => {
+    const id = settings.logChannels?.[key];
+    return [key, typeof id === "string" && SNOWFLAKE.test(id) ? id : ""];
+  }));
+  return { rolePermissions, logChannels };
+}
+
+async function fetchGuild(env, id) {
+  if (typeof id !== "string" || !SNOWFLAKE.test(id)) throw new HttpError(400, "Select a valid Discord server.");
+  const guild = await botRequest(env, "/guilds/" + id);
+  if (guild.id !== id || !SNOWFLAKE.test(guild.owner_id || "") || !Array.isArray(guild.roles)) {
+    throw new HttpError(503, "Could not verify the Discord server.");
+  }
+  return guild;
+}
+
+async function guildAccess(env, id, userId, userName = "", { dashboard = true } = {}) {
+  const [guild, member] = await Promise.all([
+    fetchGuild(env, id),
+    botRequest(env, "/guilds/" + id + "/members/" + userId),
+  ]);
+  if (member.user?.id !== userId || !Array.isArray(member.roles)) {
+    throw new HttpError(403, "Could not verify your membership in this Discord server.");
+  }
+
+  const isHome = id === homeGuildId(env);
+  const isOwner = userId === guild.owner_id;
+  const bits = guildPermissions(guild, member);
+  const canManageSettings = isOwner || Boolean(bits & (ADMINISTRATOR | MANAGE_GUILD));
+  const { rolePermissions, logChannels } = await readGuildSettings(env, id);
+  const roleIds = new Set(guild.roles.map(role => role.id));
+  const memberRoles = member.roles.filter(roleId => roleIds.has(roleId) && roleId !== id);
+  const grants = new Set();
+  for (const roleId of memberRoles) {
+    const assigned = rolePermissions[roleId];
+    if (Array.isArray(assigned)) for (const grant of assigned) if (ROLE_GRANTS.includes(grant)) grants.add(grant);
+  }
+
+  const seniorRole = isHome && memberRoles.includes(String(env.DISCORD_HR_ROLE_ID || DEFAULT_HR_ROLE));
+  const staffRole = seniorRole || (isHome && memberRoles.includes(String(env.DISCORD_STAFF_ROLE_ID || DEFAULT_STAFF_ROLE)));
+  const homeApproved = dashboard && isHome && !canManageSettings && Boolean(
+    await env.DB.prepare("SELECT user_id FROM approved_moderators WHERE user_id = ?").bind(userId).first()
+  );
+  const isPending = dashboard && isHome && !canManageSettings && !homeApproved && !grants.size && Boolean(
+    await env.DB.prepare("SELECT user_id FROM moderator_requests WHERE user_id = ?").bind(userId).first()
+  );
+
+  const canSenior = canManageSettings || grants.has("ban") || (seniorRole && (!dashboard || homeApproved));
+  const canModerate = canSenior || grants.has("moderate") || (staffRole && (!dashboard || homeApproved));
+  const canView = canModerate || grants.has("monitor") || homeApproved;
+  return {
+    user: { id: userId, name: String(userName || member.user.global_name || member.user.username || "Discord member") },
+    guild,
+    member,
+    isHome,
+    isOwner,
+    isPending,
+    isApproved: canView,
+    canView,
+    canModerate,
+    canSenior,
+    canManageSettings,
+    hasStaffRole: staffRole,
+    hasSeniorRole: seniorRole,
+    logChannels,
+    rolePermissions,
+  };
 }
 
 async function getSession(request, env) {
@@ -257,70 +330,74 @@ async function getSession(request, env) {
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   if (!/^[a-f0-9]{64}$/i.test(token)) throw new HttpError(401, "Sign in with Discord to continue.");
   const hash = await sha256Hex(token);
-  const row = await env.DB.prepare("SELECT user_id, username, expires_at FROM dashboard_sessions WHERE token_hash = ?").bind(hash).first();
+  const row = await env.DB.prepare("SELECT user_id, username, expires_at, guilds_json FROM dashboard_sessions WHERE token_hash = ?").bind(hash).first();
   if (!row || Number(row.expires_at) <= Date.now()) {
     if (row) await env.DB.prepare("DELETE FROM dashboard_sessions WHERE token_hash = ?").bind(hash).run();
     throw new HttpError(401, "Your dashboard session expired. Sign in with Discord again.");
   }
-  const member = await guildMember(env, String(row.user_id));
-  const guild = await guildInfo(env);
-  const roles = Array.isArray(member.roles) ? member.roles.map(String) : [];
-  const approved = String(row.user_id) === guild.ownerId || Boolean(await env.DB.prepare("SELECT user_id FROM approved_moderators WHERE user_id = ?").bind(String(row.user_id)).first());
-  const pending = !approved && Boolean(await env.DB.prepare("SELECT user_id FROM moderator_requests WHERE user_id = ?").bind(String(row.user_id)).first());
-  const staffRole = String(env.DISCORD_STAFF_ROLE_ID || DEFAULT_STAFF_ROLE);
-  const hrRole = String(env.DISCORD_HR_ROLE_ID || DEFAULT_HR_ROLE);
-  const owner = String(row.user_id) === guild.ownerId;
-  return {
-    user: { id: String(row.user_id), name: String(row.username || "Discord member") },
-    member,
-    roles,
-    guild,
-    isOwner: owner,
-    isApproved: owner || approved,
-    isPending: pending,
-    hasStaffRole: roles.includes(staffRole) || roles.includes(hrRole),
-    hasSeniorRole: roles.includes(hrRole),
-  };
+  const persistedGuilds = parseJson(row.guilds_json, null);
+  const guilds = Array.isArray(persistedGuilds) ? persistedGuilds : [];
+  const home = homeGuildId(env);
+  const selected = new URL(request.url).searchParams.get("guild_id");
+  const guildId = selected ?? (guilds.some(guild => guild.id === home) ? home : guilds[0]?.id || home);
+  if (!SNOWFLAKE.test(guildId)) throw new HttpError(400, "Select a valid Discord server.");
+  if (!guilds.some(guild => guild.id === guildId) && !(guilds.length === 0 && guildId === home)) {
+    throw new HttpError(403, "Sign in again to select that Discord server.");
+  }
+  const session = await guildAccess(env, guildId, String(row.user_id), row.username);
+  session.guilds = guilds.length ? guilds : [{ id: session.guild.id, name: session.guild.name }];
+  return session;
 }
 
 async function requireAccess(request, env) {
   const session = await getSession(request, env);
-  if (!session.isApproved) throw new HttpError(403, "Moderator dashboard access has not been approved yet. Enter the join code and wait for the owner to approve it.");
+  if (!session.canView) throw new HttpError(403, "Ask this Discord server's admins to grant ER:LC dashboard access.");
   return session;
 }
 
 async function requireModerator(request, env) {
   const session = await requireAccess(request, env);
-  if (!session.isOwner && !session.hasStaffRole) throw new HttpError(403, "This action requires the configured Discord Staff role.");
+  if (!session.canModerate) throw new HttpError(403, "Your role needs the ER:LC moderation permission.");
   return session;
 }
 
-async function requireSenior(request, env) {
-  const session = await requireAccess(request, env);
-  if (!session.isOwner && !session.hasSeniorRole) throw new HttpError(403, "Ban and unban require the configured HR role.");
+async function requireSettings(request, env) {
+  const session = await getSession(request, env);
+  if (!session.canManageSettings) throw new HttpError(403, "Managing this dashboard requires Manage Server.");
   return session;
 }
 
 async function requireOwner(request, env) {
   const session = await getSession(request, env);
-  if (!session.isOwner) throw new HttpError(403, "Only the Discord server owner can manage this setting.");
+  if (!session.isHome || !session.isOwner) throw new HttpError(403, "Only the home Discord server owner manages join codes and approvals.");
   return session;
 }
 
 function accessSummary(session) {
-  const status = session.isOwner ? "owner" : session.isApproved ? "approved" : session.isPending ? "pending" : "join_required";
+  const status = session.isOwner ? "owner" : session.canView ? "approved" : session.isPending ? "pending" : session.isHome ? "join_required" : "forbidden";
+  const commandPermissions = {
+    monitor: session.canView,
+    moderate: session.canModerate,
+    ban: session.canSenior,
+  };
   return {
     user: session.user,
     status,
-    canView: session.isApproved,
-    canModerate: session.isOwner || (session.isApproved && session.hasStaffRole),
-    canSenior: session.isOwner || (session.isApproved && session.hasSeniorRole),
+    canView: session.canView,
+    canModerate: session.canModerate,
+    canSenior: session.canSenior,
     isOwner: session.isOwner,
     hasStaffRole: session.hasStaffRole,
     hasSeniorRole: session.hasSeniorRole,
     guildName: session.guild.name,
+    guildId: session.guild.id,
+    guilds: session.guilds,
+    usesJoinCodes: session.isHome,
+    canManageSettings: session.canManageSettings,
+    commandPermissions,
   };
 }
+
 
 async function createDiscordLoginUrl(request, env, body) {
   await requireDatabase(env);
@@ -341,7 +418,7 @@ async function createDiscordLoginUrl(request, env, body) {
   authorize.searchParams.set("client_id", clientId);
   authorize.searchParams.set("redirect_uri", redirectUri);
   authorize.searchParams.set("response_type", "code");
-  authorize.searchParams.set("scope", "identify");
+  authorize.searchParams.set("scope", "identify guilds");
   authorize.searchParams.set("state", state);
   return { url: authorize.toString() };
 }
@@ -368,7 +445,6 @@ async function discordOAuthCallback(request, env) {
     const knownErrors = new Set(["invalid_client", "invalid_grant", "invalid_request", "unauthorized_client", "unsupported_grant_type"]);
     const reportedError = String(tokenBody.error || "").toLowerCase();
     const safeError = knownErrors.has(reportedError) ? reportedError : "unknown_error";
-    console.error("Discord OAuth token exchange rejected", { status: tokenResponse.status, error: safeError });
     if (safeError === "invalid_client") {
       return html("Discord rejected the dashboard OAuth client credentials (invalid_client). The owner must update the GitHub Actions secret DISCORD_OAUTH_CLIENT_SECRET with the OAuth2 Client Secret for application " + clientId + ", then redeploy. This is separate from the Discord bot token.", 502);
     }
@@ -377,14 +453,28 @@ async function discordOAuthCallback(request, env) {
   const profile = await discordRequest("/users/@me", tokenBody.access_token, "Bearer");
   const userId = String(profile.id || "");
   if (!/^\d{15,22}$/.test(userId)) return html("Discord did not return a valid account ID.");
-  try {
-    await guildMember(env, userId);
-  } catch (error) {
-    if (error instanceof HttpError) return html(error.message, error.status);
-    throw error;
+  const memberGuilds = await discordRequest("/users/@me/guilds?limit=200", tokenBody.access_token, "Bearer");
+  if (!Array.isArray(memberGuilds)) throw new HttpError(503, "Discord could not verify your server list.");
+  const candidateIds = new Set(memberGuilds.map(guild => guild.id).filter(id => SNOWFLAKE.test(id)));
+  const guilds = [];
+  let after = "";
+  while (candidateIds.size) {
+    const installed = await botRequest(env, "/users/@me/guilds?limit=200" + (after ? "&after=" + after : ""));
+    if (!Array.isArray(installed)) throw new HttpError(503, "Discord could not verify where the bot is installed.");
+    for (const guild of installed) {
+      if (candidateIds.delete(guild.id)) guilds.push({ id: guild.id, name: String(guild.name || "Discord server").slice(0, 100) });
+    }
+    const next = installed.at(-1)?.id;
+    if (installed.length < 200 || !SNOWFLAKE.test(next || "") || (after && BigInt(next) <= BigInt(after))) break;
+    after = next;
   }
+  if (!guilds.length) return html("You need to belong to a Discord server where the bot is installed.", 403);
   const sessionToken = randomHex(32);
-  await env.DB.prepare("INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256Hex(sessionToken), userId, String(profile.global_name || profile.username || "Discord member").slice(0, 80), now, now + SESSION_TTL).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM dashboard_sessions WHERE expires_at <= ?").bind(now),
+    env.DB.prepare("DELETE FROM oauth_states WHERE expires_at <= ?").bind(now),
+    env.DB.prepare("INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json) VALUES (?, ?, ?, ?, ?, ?)").bind(await sha256Hex(sessionToken), userId, String(profile.global_name || profile.username || "Discord member").slice(0, 80), now, now + SESSION_TTL, JSON.stringify(guilds)),
+  ]);
   const target = new URL(String(stateRow.return_to));
   target.hash = "pm_session=" + encodeURIComponent(sessionToken) + "&panel=join";
   return Response.redirect(target.toString(), 302);
@@ -437,37 +527,206 @@ function serverSummary(payload) {
   return { name: String(pick(payload, ["Name", "ServerName"], "ER:LC private server")).slice(0, 100), players, maxPlayers: Number.isFinite(maxPlayers) ? maxPlayers : null };
 }
 
-async function readServerKey(env) {
-  const row = await env.DB.prepare("SELECT value FROM private_settings WHERE key = 'ERLC_SERVER_KEY'").first();
-  if (!row) throw new HttpError(503, "ER:LC API is not connected yet. The server owner can connect it from the dashboard.");
-  return decryptServerKey(env, row.value);
+async function savedServerKey(env, guildId) {
+  const tenantKey = await privateSetting(env, "ERLC_SERVER_KEY:" + guildId);
+  // The key written before multiple servers were supported belongs only to the home guild.
+  if (!tenantKey && guildId === homeGuildId(env)) return privateSetting(env, "ERLC_SERVER_KEY");
+  return tenantKey;
 }
 
-async function erlcRequest(env, path, options = {}, overrideKey = "") {
-  const key = overrideKey || await readServerKey(env);
+async function erlcRequest(env, guildId, path, options = {}, overrideKey = "") {
+  const record = overrideKey ? null : await savedServerKey(env, guildId);
+  if (!overrideKey && !record) {
+    throw new HttpError(503, "This Discord server has no ER:LC connection. Ask a server manager to connect it on the dashboard.");
+  }
+  const key = overrideKey || await decryptServerKey(env, record.value);
   const response = await fetch(ERLC_API + path, {
     ...options,
-    headers: { "server-key": key, accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) },
+    redirect: "error",
+    headers: { "server-key": key, accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}) },
     signal: AbortSignal.timeout(15000),
   });
   const bodyText = await response.text();
-  if (!response.ok) throw new HttpError(502, "ER:LC API returned HTTP " + response.status + (bodyText ? ": " + safeMessage(bodyText, env, key) : "."));
-  if (!bodyText) return {};
-  try { return JSON.parse(bodyText); } catch { return { message: bodyText.slice(0, 200) }; }
+  if (!response.ok) {
+    const message = response.status === 401 || response.status === 403
+      ? "ER:LC denied the saved key or the API connection. Ask a server manager to check the connection."
+      : "ER:LC returned HTTP " + response.status + ". Try again later.";
+    throw new HttpError(502, message);
+  }
+  return parseJson(bodyText, {});
 }
 
-async function writeAudit(env, content) {
-  const token = String(env.DISCORD_BOT_TOKEN || "").trim();
-  const channelId = String(env.DISCORD_LOG_CHANNEL_ID || DEFAULT_LOG_CHANNEL).trim();
-  if (!token || !/^\d{15,22}$/.test(channelId)) return false;
-  const response = await fetch(DISCORD_API + "/channels/" + channelId + "/messages", {
-    method: "POST",
-    headers: { authorization: "Bot " + token, "content-type": "application/json" },
-    body: JSON.stringify({ content: String(content).replaceAll("@", "@\u200b").slice(0, 1800), allowed_mentions: { parse: [] } }),
-    signal: AbortSignal.timeout(8000),
-  });
-  return response.ok;
+function channelBits(guild, channel, member) {
+  let bits = guildPermissions(guild, member);
+  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES;
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  function apply(deny, allow) {
+    bits = (bits & ~deny) | allow;
+  }
+  const everybody = overwrites.find(row => row.id === guild.id && row.type === 0);
+  if (everybody) apply(permissionBits(everybody.deny), permissionBits(everybody.allow));
+  let deny = 0n;
+  let allow = 0n;
+  const roles = new Set(member.roles);
+  for (const row of overwrites) {
+    if (row.type === 0 && roles.has(row.id)) {
+      deny |= permissionBits(row.deny);
+      allow |= permissionBits(row.allow);
+    }
+  }
+  apply(deny, allow);
+  const individual = overwrites.find(row => row.type === 1 && row.id === member.user.id);
+  if (individual) apply(permissionBits(individual.deny), permissionBits(individual.allow));
+  return bits;
 }
+
+async function settingsChoices(env, session) {
+  const bot = await botRequest(env, "/users/@me");
+  if (!SNOWFLAKE.test(bot.id || "")) throw new HttpError(503, "Could not verify the dashboard bot.");
+  const guild = session.guild;
+  const [channels, member] = await Promise.all([
+    botRequest(env, "/guilds/" + guild.id + "/channels"),
+    botRequest(env, "/guilds/" + guild.id + "/members/" + bot.id),
+  ]);
+  if (!Array.isArray(channels) || !Array.isArray(member.roles) || member.user?.id !== bot.id
+      || !guild.roles.some(role => role.id === guild.id)) {
+    throw new HttpError(503, "Could not verify this Discord server's channels.");
+  }
+  const toOption = record => ({ id: record.id, name: String(record.name || "").slice(0, 100) });
+  const eligible = channels.filter(channel => {
+    if (channel.guild_id !== guild.id || channel.type !== 0 || !SNOWFLAKE.test(channel.id || "")) return false;
+    const everybody = { user: { id: "" }, roles: [] };
+    const required = VIEW_CHANNEL | SEND_MESSAGES;
+    return !(channelBits(guild, channel, everybody) & VIEW_CHANNEL)
+      && Boolean(channelBits(guild, channel, session.member) & VIEW_CHANNEL)
+      && (channelBits(guild, channel, member) & required) === required;
+  });
+  return {
+    roles: guild.roles.filter(role => role.id !== guild.id && SNOWFLAKE.test(role.id || "")).map(toOption),
+    channels: eligible.map(toOption),
+  };
+}
+
+async function dashboardSettings(request, env) {
+  const session = await requireSettings(request, env);
+  const choices = await settingsChoices(env, session);
+  let { rolePermissions, logChannels } = session;
+  const roleIds = new Set(choices.roles.map(role => role.id));
+  const channelIds = new Set(choices.channels.map(channel => channel.id));
+  if (request.method === "PUT") {
+    const body = await readJson(request, 16384);
+    if (!plainObject(body.rolePermissions) || !plainObject(body.logChannels)) {
+      throw new HttpError(400, "Provide role permissions and the log channels for this server.");
+    }
+    rolePermissions = {};
+    for (const [id, grants] of Object.entries(body.rolePermissions)) {
+      if (!roleIds.has(id) || !Array.isArray(grants) || grants.length > ROLE_GRANTS.length ||
+          grants.some(grant => !ROLE_GRANTS.includes(grant))) {
+        throw new HttpError(400, "Choose roles that belong to this server and supported permissions.");
+      }
+      if (grants.length) rolePermissions[id] = [...new Set(grants)];
+    }
+    logChannels = {};
+    for (const key of LOG_CHANNELS) {
+      const id = body.logChannels[key];
+      if (id !== undefined && id !== "" && !channelIds.has(id)) {
+        throw new HttpError(400, "Choose a private text channel from this server that the bot can post in.");
+      }
+      logChannels[key] = id || "";
+    }
+    if (Object.keys(body.logChannels).some(key => !LOG_CHANNELS.includes(key))) {
+      throw new HttpError(400, "Choose a supported log category.");
+    }
+    await writePrivateSetting(env, "GUILD_SETTINGS:" + session.guild.id, JSON.stringify({ rolePermissions, logChannels }));
+  }
+
+  return json({ guildId: session.guild.id, ...choices,
+    rolePermissions: Object.fromEntries(Object.entries(rolePermissions).filter(([id]) => roleIds.has(id))),
+    logChannels: Object.fromEntries(LOG_CHANNELS.map(key => [key, channelIds.has(logChannels[key]) ? logChannels[key] : ""])),
+  });
+}
+
+async function runCommand(env, guildId, action, robloxId, rawReason) {
+  if (typeof robloxId !== "string" || !/^\d{1,20}$/.test(robloxId)) throw new HttpError(400, "Enter a numeric Roblox user ID.");
+  const id = robloxId;
+  const reason = typeof rawReason === "string" ? rawReason.trim() : "";
+  if ((action !== "unban" && !reason) || reason.length > 300 || /[\u0000-\u001f\u007f;\u2028\u2029]/.test(reason)) {
+    throw new HttpError(400, "Enter a single-line reason of up to 300 characters without semicolons.");
+  }
+  const now = Date.now();
+  const cooldown = await env.DB.prepare("INSERT INTO guild_command_throttles (guild_id, last_at) VALUES (?, ?) ON CONFLICT(guild_id) DO UPDATE SET last_at = excluded.last_at WHERE guild_command_throttles.last_at <= ? RETURNING guild_id").bind(guildId, now, now - 5000).first();
+  if (!cooldown) throw new HttpError(429, "Wait a few seconds before sending another ER:LC command.");
+  let target = id;
+  let command;
+  if (action === "kick") {
+    const player = normalizePlayers(await erlcRequest(env, guildId, "/v1/server/players")).find(row => row.id === id);
+    if (!player) throw new HttpError(404, "That Roblox ID is not in this server's roster.");
+    target = player.name;
+    command = ":kick " + target + " " + reason;
+  } else if (action === "ban") command = ":ban " + id + " " + reason;
+  else if (action === "unban") command = ":unban " + id;
+  else throw new HttpError(400, "Choose kick, ban, or unban.");
+  await erlcRequest(env, guildId, "/v2/server/command", { method: "POST", body: JSON.stringify({ command }) });
+  return { ok: true, action, target, message: "ER:LC accepted the " + action + " command for " + target + "." };
+}
+
+async function verifyBridge(request, env) {
+  if (request.method !== "POST" || request.headers.has("origin")) throw new HttpError(403, "Bot access only.");
+  const timestamp = request.headers.get("x-pm-timestamp") || "";
+  const signature = request.headers.get("x-pm-signature") || "";
+  const token = String(env.DISCORD_BOT_TOKEN || "").trim();
+  if (!token || !/^\d{10}$/.test(timestamp) || Math.abs(Date.now() - Number(timestamp) * 1000) > 60_000 || !/^[a-f0-9]{64}$/.test(signature)) {
+    throw new HttpError(401, "The bot request is invalid or expired.");
+  }
+  const rawBody = await readBody(request);
+  const key = await crypto.subtle.importKey("raw", encoder.encode(token), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const sig = Uint8Array.from(signature.match(/../g), pair => Number.parseInt(pair, 16));
+  const signed = encoder.encode("pm-erlc-v1\n" + timestamp + "\n" + rawBody);
+  if (!await crypto.subtle.verify("HMAC", key, sig, signed)) throw new HttpError(401, "The bot request is invalid or expired.");
+  return { body: jsonObject(rawBody), signature, timestamp };
+}
+
+async function botBridge(request, env) {
+  const { body, signature, timestamp } = await verifyBridge(request, env);
+  await requireDatabase(env);
+  const id = body.guild_id;
+  if (typeof id !== "string" || !SNOWFLAKE.test(id)) throw new HttpError(400, "Select a valid Discord server.");
+  if (body.action === "settings") {
+    await fetchGuild(env, id);
+    const { logChannels } = await readGuildSettings(env, id);
+    return json({ logChannels });
+  }
+  const actorId = body.actor_id;
+  if (typeof actorId !== "string" || !SNOWFLAKE.test(actorId)) throw new HttpError(400, "The bot request has no Discord actor.");
+  const actor = await guildAccess(env, id, actorId, "", { dashboard: false });
+  if (body.action === "access") {
+    return json({ moderator: actor.canModerate, senior: actor.canSenior, canManage: actor.canManageSettings,
+      canMonitor: actor.canView, connected: actor.canView ? Boolean(await savedServerKey(env, id)) : false });
+  }
+  if (!actor.canView) throw new HttpError(403, "Your Discord role does not grant ER:LC access.");
+  if (body.action === "status") return json(await erlcRequest(env, id, "/v2/server"));
+  if (body.action === "players") return json(await erlcRequest(env, id, "/v1/server/players"));
+  if (body.action === "bans" || body.action === "check-ban") {
+    if (!actor.canModerate) throw new HttpError(403, "Your role needs the ER:LC moderation permission.");
+    const bans = await erlcRequest(env, id, "/v1/server/bans");
+    if (body.action === "bans") return json(bans);
+    if (typeof body.roblox_id !== "string" || !/^\d{1,20}$/.test(body.roblox_id)) throw new HttpError(400, "Enter a numeric Roblox user ID.");
+    return json({ banned: normalizeBans(bans).some(row => row.id === body.roblox_id) });
+  }
+  if (!["kick", "ban", "unban"].includes(body.action)) throw new HttpError(400, "The ER:LC operation is not supported.");
+  const permitted = body.action === "kick" ? actor.canModerate : actor.canSenior;
+  if (!permitted) throw new HttpError(403, "Your Discord role does not grant this ER:LC permission.");
+  const now = Date.now();
+  const expiresAt = Number(timestamp) * 1000 + 60_001;
+  if (expiresAt <= now) throw new HttpError(401, "The bot request expired.");
+  const [, accepted] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM bridge_replays WHERE expires_at <= ?").bind(now),
+    env.DB.prepare("INSERT OR IGNORE INTO bridge_replays (signature_hash, expires_at) VALUES (?, ?) RETURNING signature_hash").bind(await sha256Hex(signature), expiresAt),
+  ]);
+  if (!accepted.results?.length) throw new HttpError(409, "That bot request has already been processed.");
+  return json(await runCommand(env, id, body.action, body.roblox_id, body.reason));
+}
+
 
 async function ownerRequests(env) {
   const pending = await env.DB.prepare("SELECT user_id AS userId, name, created_at AS requestedAt, id FROM moderator_requests ORDER BY created_at").all();
@@ -484,9 +743,11 @@ async function handleApi(request, env, url) {
   }
 
   if (request.method === "GET" && url.pathname === "/api/access") return json(accessSummary(await getSession(request, env)));
+  if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/settings") return dashboardSettings(request, env);
 
   if (request.method === "POST" && url.pathname === "/api/membership/requests") {
     const session = await getSession(request, env);
+    if (!session.isHome) throw new HttpError(403, "Join codes are only available for the home server.");
     if (session.isOwner) return json({ ok: true, status: "owner", message: "You are the server owner." });
     if (session.isApproved) return json({ ok: true, status: "approved", message: "Your dashboard access is already active." });
     const body = await readJson(request, 4096);
@@ -507,7 +768,6 @@ async function handleApi(request, env, url) {
     if (!claim) throw new HttpError(400, "That join code is invalid, expired, or has reached its request limit.");
     const requestId = randomHex(16);
     await env.DB.prepare("INSERT INTO moderator_requests (id, user_id, name, created_at) VALUES (?, ?, ?, ?)").bind(requestId, session.user.id, session.user.name, now).run();
-    await writeAudit(env, "📝 Moderator dashboard access requested by " + session.user.name + " (" + session.user.id + ").");
     return json({ ok: true, status: "pending", message: "Request sent. The server owner must approve it before moderator access is enabled." });
   }
 
@@ -523,14 +783,12 @@ async function handleApi(request, env, url) {
     const hash = await sha256Hex(code + "|" + salt);
     const expiresAt = Date.now() + JOIN_CODE_TTL;
     await env.DB.prepare("INSERT INTO moderator_join_code (id, code_hash, salt, expires_at, uses, max_uses, created_by) VALUES (1, ?, ?, ?, 0, ?, ?) ON CONFLICT(id) DO UPDATE SET code_hash = excluded.code_hash, salt = excluded.salt, expires_at = excluded.expires_at, uses = 0, max_uses = excluded.max_uses, created_by = excluded.created_by").bind(hash, salt, expiresAt, JOIN_CODE_LIMIT, owner.user.id).run();
-    await writeAudit(env, "🔐 " + owner.user.name + " created a moderator dashboard join code (expires in 7 days; up to 50 requests).");
     return json({ code, expiresAt, maxUses: JOIN_CODE_LIMIT });
   }
 
   if (request.method === "DELETE" && url.pathname === "/api/membership/codes") {
-    const owner = await requireOwner(request, env);
+    await requireOwner(request, env);
     await env.DB.prepare("DELETE FROM moderator_join_code WHERE id = 1").run();
-    await writeAudit(env, "🔒 " + owner.user.name + " revoked the moderator dashboard join code.");
     return json({ ok: true });
   }
 
@@ -550,90 +808,65 @@ async function handleApi(request, env, url) {
         env.DB.prepare("DELETE FROM moderator_requests WHERE user_id = ?").bind(requestMatch[1]),
       ]);
     } else await env.DB.prepare("DELETE FROM moderator_requests WHERE user_id = ?").bind(requestMatch[1]).run();
-    await writeAudit(env, (decision === "approve" ? "✅ " : "⛔ ") + owner.user.name + " " + decision + "d dashboard access for " + memberRequest.name + " (" + memberRequest.user_id + ").");
     return json({ ok: true, decision });
   }
 
   const revokeMatch = url.pathname.match(/^\/api\/membership\/users\/(\d{15,22})$/);
   if (request.method === "DELETE" && revokeMatch) {
-    const owner = await requireOwner(request, env);
+    await requireOwner(request, env);
     await env.DB.prepare("DELETE FROM approved_moderators WHERE user_id = ?").bind(revokeMatch[1]).run();
-    await writeAudit(env, "🔒 " + owner.user.name + " revoked dashboard access for Discord user " + revokeMatch[1] + ".");
     return json({ ok: true });
   }
 
   if (request.method === "POST" && url.pathname === "/api/erlc/key") {
-    const owner = await requireOwner(request, env);
+    const session = await requireSettings(request, env);
     const body = await readJson(request, 4096);
     const key = String(body.server_key || "").trim();
     if (!key) throw new HttpError(400, "Paste your ER:LC private-server API key first.");
     if (key.length > 512 || /[\r\n\u0000-\u001f]/.test(key)) throw new HttpError(400, "That does not look like a valid single-line API key.");
-    const server = await erlcRequest(env, "/v2/server", {}, key);
+    const server = await erlcRequest(env, session.guild.id, "/v2/server", {}, key);
     const encrypted = await encryptServerKey(env, key);
-    await env.DB.prepare("INSERT INTO private_settings (key, value, updated_at) VALUES ('ERLC_SERVER_KEY', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(encrypted, Date.now()).run();
-    await writeAudit(env, "🔌 " + owner.user.name + " connected the ER:LC server API.");
+    await writePrivateSetting(env, "ERLC_SERVER_KEY:" + session.guild.id, encrypted);
     return json({ connected: true, server: serverSummary(server) });
   }
 
   if (request.method === "GET" && url.pathname === "/api/health") {
-    await requireAccess(request, env);
-    return json({ connected: true, server: serverSummary(await erlcRequest(env, "/v2/server")) });
+    const session = await requireAccess(request, env);
+    return json({ connected: true, server: serverSummary(await erlcRequest(env, session.guild.id, "/v2/server")) });
   }
   if (request.method === "GET" && url.pathname === "/api/players") {
-    await requireAccess(request, env);
-    return json({ players: normalizePlayers(await erlcRequest(env, "/v1/server/players")) });
+    const session = await requireAccess(request, env);
+    return json({ players: normalizePlayers(await erlcRequest(env, session.guild.id, "/v1/server/players")) });
   }
   if (request.method === "GET" && url.pathname === "/api/bans") {
-    await requireModerator(request, env);
-    return json({ bans: normalizeBans(await erlcRequest(env, "/v1/server/bans")) });
+    const session = await requireModerator(request, env);
+    return json({ bans: normalizeBans(await erlcRequest(env, session.guild.id, "/v1/server/bans")) });
   }
   if (request.method === "GET" && url.pathname === "/api/check-ban") {
-    await requireModerator(request, env);
+    const session = await requireModerator(request, env);
     const id = String(url.searchParams.get("roblox_id") || "").trim();
     if (!/^\d{1,20}$/.test(id)) throw new HttpError(400, "Enter a numeric Roblox user ID.");
-    const found = normalizeBans(await erlcRequest(env, "/v1/server/bans")).find(row => row.id === id);
+    const found = normalizeBans(await erlcRequest(env, session.guild.id, "/v1/server/bans")).find(row => row.id === id);
     return json({ banned: Boolean(found), message: found ? id + " is listed as " + found.name + "." : id + " is not on the current ban list." });
   }
   if (request.method === "POST" && url.pathname === "/api/command") {
     if (Number(request.headers.get("content-length") || 0) > 4096) throw new HttpError(413, "The request is too large.");
     const body = await readJson(request, 4096);
     const action = String(body.action || "");
-    const actor = action === "ban" || action === "unban" ? await requireSenior(request, env) : await requireModerator(request, env);
-    const id = String(body.roblox_id || "").trim();
-    const reason = String(body.reason || "").trim();
     if (!["kick", "ban", "unban"].includes(action)) throw new HttpError(400, "Choose kick, ban, or unban.");
-    if (!/^\d{1,20}$/.test(id)) throw new HttpError(400, "Enter a numeric Roblox user ID.");
-    if (!reason || reason.length > 300 || /[\r\n\0;]/.test(reason)) throw new HttpError(400, "Enter a single-line reason between 1 and 300 characters, without semicolons.");
+    const actor = await requireModerator(request, env);
     if (body.confirmation !== true) throw new HttpError(400, "Review and confirm the action before sending.");
-    if ((action === "ban" || action === "unban") && body.senior_ack !== true) throw new HttpError(403, "Ban and unban require senior moderation confirmation.");
-    const now = Date.now();
-    const cooldown = await env.DB.prepare("UPDATE command_cooldown SET last_at = ? WHERE id = 1 AND last_at <= ? RETURNING id").bind(now, now - 5000).first();
-    if (!cooldown) throw new HttpError(429, "Wait a few seconds before sending another ER:LC command.");
-    let command;
-    let target = id;
-    if (action === "kick") {
-      const player = normalizePlayers(await erlcRequest(env, "/v1/server/players")).find(row => row.id === id);
-      if (!player) throw new HttpError(404, "That Roblox ID is not currently in the server roster. Refresh players and check the ID.");
-      target = player.name;
-      command = ":kick " + player.name + " " + reason;
-    } else if (action === "ban") command = ":ban " + id + " " + reason;
-    else command = ":unban " + id;
-    const details = "Roblox ID " + id + " • Reason: " + reason + " • Discord moderator: " + actor.user.name + " (" + actor.user.id + ")";
-    if (!await writeAudit(env, "🟡 ER:LC action approved: **" + action + "** • " + details + ".")) throw new HttpError(503, "I couldn't write the action to #staff-logs, so I stopped without sending it.");
-    try {
-      await erlcRequest(env, "/v2/server/command", { method: "POST", body: JSON.stringify({ command }) });
-    } catch (error) {
-      await writeAudit(env, "❌ ER:LC action failed: **" + action + "** • " + details + " • " + safeMessage(error.message, env));
-      throw error;
+    if (action !== "kick" && (!actor.canSenior || body.senior_ack !== true)) {
+      throw new HttpError(403, "Ban and unban require senior moderation permission and confirmation.");
     }
-    const logged = await writeAudit(env, "✅ ER:LC action completed: **" + action + "** • " + details + ".");
-    return json({ ok: true, action, target, logged, message: "ER:LC accepted the " + action + " command for " + target + (logged ? ". The action was logged to #staff-logs." : ". The completion log could not be posted to #staff-logs.") });
+    return json(await runCommand(env, actor.guild.id, action, body.roblox_id, body.reason));
   }
   throw new HttpError(404, "This dashboard route was not found.");
 }
 
 async function handleRequest(request, env) {
   const url = new URL(request.url);
+  if (url.pathname === BOT_BRIDGE_PATH) return botBridge(request, env);
   if (request.method === "OPTIONS") {
     const headers = corsHeaders(request, env);
     if (!headers["access-control-allow-origin"]) return new Response(null, { status: 403 });
@@ -666,9 +899,9 @@ export default {
     let response;
     try { response = await handleRequest(request, env); }
     catch (error) {
-      const status = Number(error && error.status) || 500;
-      const message = safeMessage(error && error.message ? error.message : "Request failed.", env);
-      response = json({ error: message }, status >= 400 && status < 600 ? status : 500);
+      const status = error instanceof HttpError ? error.status : 500;
+      const message = error instanceof HttpError ? safeMessage(error.message, env) : "Request failed. Try again later.";
+      response = json({ error: message }, status);
     }
     const merged = new Headers(response.headers);
     for (const [key, value] of Object.entries(headers)) merged.set(key, value);

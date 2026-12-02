@@ -33,7 +33,7 @@ The workflow summary prints the exact Discord OAuth redirect URI after the backe
 
 In the Discord Developer Portal for application `1568360900648243281`, open **OAuth2 → Redirects**. Remove the old Apps Script callback and add the exact Worker callback printed in the successful GitHub Actions run. Save the application settings.
 
-The dashboard uses the `identify` scope. Under **Bot → Privileged Gateway Intents**, enable **Server Members Intent**. The bot must be in the server and able to view the configured staff-log channel so the backend can detect the server ID when `DISCORD_GUILD_ID` is blank.
+The dashboard uses `identify` and `guilds` to show the Discord servers the signed-in user shares with the bot. Under **Bot → Privileged Gateway Intents**, enable **Server Members Intent** for the bot's member events. Set `DISCORD_GUILD_ID` to the home guild's ID. Each additional server must install the same bot and connect its own ER:LC server in the dashboard.
 
 ### 4. Sign in
 
@@ -42,11 +42,12 @@ Open [https://potentialmillionaires.xyz/dashboard.html](https://potentialmillion
 ## Security and behavior
 
 - The website contains only the public Worker origin. Bot, OAuth, encryption, and ER:LC keys are never placed in GitHub Pages files.
-- Discord OAuth requests only `identify`. Session tokens and one-time OAuth state are stored as SHA-256 hashes in D1 and expire.
-- The Worker checks the user's current server membership and roles on protected requests. The user OAuth access token is not retained.
-- The server owner can manage join codes and moderator approvals. Kick requires an approved Staff or HR role; ban/unban require HR or the server owner.
-- ER:LC actions require a reason and confirmation, observe a global cooldown, and stop if the audit log message cannot be posted.
-- The ER:LC key is encrypted in D1 using `ERLC_KEY_ENCRYPTION_SECRET`. D1 does not import existing Apps Script approvals, join codes, or ER:LC settings; connect ER:LC and issue new codes after deployment.
+- Discord OAuth requests `identify` and `guilds`. Session tokens and one-time OAuth state are stored as SHA-256 hashes in D1 and expire.
+- The Worker checks current membership and role grants in the selected guild on each protected request. The session keeps the filtered server list for up to six hours. The OAuth access token is discarded following sign-in.
+- The home server owner can manage legacy join codes and moderator approvals. Members with Manage Server can assign ER:LC permissions to existing Discord roles and configure optional Discord-only logs for that server. A log destination must be a private text channel visible to the administrator and writable by the bot.
+- Website moderation requires explicit confirmation, role authorization, and a per-guild cooldown. Website activity is never posted to Discord. The bot handles optional Discord activity logs in the corresponding guild.
+- The Worker encrypts ER:LC keys in D1 using `ERLC_KEY_ENCRYPTION_SECRET`. Existing single-server keys are available only in the configured home guild. Connect the ER:LC integration in each additional guild.
+- Discord and the dashboard use the same saved connection. The bot authenticates the internal bridge by signing bounded requests with the Discord bot token. The Worker rechecks membership and permissions and rejects duplicate mutation signatures. The bridge never returns the saved key.
 
 ## Later deployments
 

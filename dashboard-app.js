@@ -8,9 +8,13 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   let sessionToken = "";
   let currentAccess = null;
+  let activeGuildId = "";
+  let workspaceRequests = new AbortController();
   let turnstilePromise = null;
   const captchaTokens = { login: "", join: "", entry: "" };
   const captchaWidgets = { login: null, join: null, entry: null };
+  // An older dashboard stored moderation outcomes in the browser.
+  sessionStorage.removeItem("pm_erlc_activity");
   const API_BASE_URL = String(window.PM_API_BASE_URL || "").trim().replace(/\/+$/, "");
   function apiBase() {
     if (!API_BASE_URL) throw new Error("This GitHub Pages dashboard needs a private API backend before Discord sign-in and ER:LC commands can work. GitHub Pages only serves the interface and cannot securely keep bot or server keys.");
@@ -19,13 +23,24 @@
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash || (parsed.pathname !== "/" && parsed.pathname !== "")) throw new Error("Use the backend HTTPS origin only, without credentials or extra paths.");
     return parsed.origin;
   }
-  async function request(path, token = "", method = "GET", body) {
+  async function request(path, token = "", method = "GET", body, guildId = activeGuildId) {
     const headers = { Accept: "application/json" };
     if (token) headers.Authorization = "Bearer " + token;
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    const response = await fetch(apiBase() + path, { method, mode: "cors", credentials: "omit", cache: "no-store", headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const url = new URL(path, apiBase());
+    const apiRoute = url.pathname.startsWith("/api/");
+    if (apiRoute && guildId) url.searchParams.set("guild_id", guildId);
+    const signal = apiRoute ? workspaceRequests.signal : undefined;
+    const response = await fetch(url.href, { method, mode: "cors", credentials: "omit", cache: "no-store", headers,
+      signal,
+      body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || result.message || "Backend returned HTTP " + response.status + ".");
+    signal?.throwIfAborted();
+    if (!response.ok) {
+      const error = new Error(result.error || result.message || "Backend returned HTTP " + response.status + ".");
+      error.status = response.status;
+      throw error;
+    }
     return result;
   }
   function loadTurnstile() {
@@ -101,7 +116,6 @@
   }
   const callServer = async (method, ...args) => {
     const token = String(args[0] || "");
-    if (method === "getDashboardAccess") return request("/api/access", token);
     if (method === "submitModeratorJoinCode") return request("/api/membership/requests", token, "POST", { code: args[1], turnstile_token: args[2] });
     if (method === "logoutDashboard") return request("/api/logout", token, "POST", {});
     if (method === "listModeratorRequests") return request("/api/membership/requests", token);
@@ -129,53 +143,32 @@
     throw new Error("Unknown dashboard request.");
   };
   const commands = [
-    {cmd:"/help",desc:"Open the bot help menu and browse permissions.",group:"General",access:"Everyone",page:"commands"},
-    {cmd:"/server connect",desc:"Connect this server's ER:LC private-server API key.",group:"ER:LC",access:"Administrator",page:"overview"},
-    {cmd:"/server status",desc:"View ER:LC server status and capacity.",group:"ER:LC",access:"Everyone",page:"server"},
-    {cmd:"/server players",desc:"View the current live player roster.",group:"ER:LC",access:"Everyone",page:"server"},
-    {cmd:"/server bans",desc:"Load this server's private ban list.",group:"ER:LC",access:"Moderator",page:"bans"},
-    {cmd:"/server check roblox_id",desc:"Check a Roblox ID against active server bans.",group:"ER:LC",access:"Moderator",page:"moderation"},
-    {cmd:"/server kick roblox_id reason",desc:"Kick an online player after review and confirmation.",group:"ER:LC",access:"Moderator",page:"moderation"},
-    {cmd:"/server ban roblox_id reason",desc:"Ban a Roblox user after senior confirmation.",group:"ER:LC",access:"Senior staff",page:"moderation"},
-    {cmd:"/server unban roblox_id reason",desc:"Remove a server ban after senior confirmation.",group:"ER:LC",access:"Senior staff",page:"moderation"},
-    {cmd:"/shift start",desc:"Start a staff shift timer.",group:"Staff activity",access:"Moderator",page:"shifts"},
-    {cmd:"/shift end",desc:"End your active staff shift.",group:"Staff activity",access:"Moderator",page:"shifts"},
-    {cmd:"/shift status",desc:"Check the current shift timer.",group:"Staff activity",access:"Moderator",page:"shifts"},
-    {cmd:"/shift summary",desc:"Review completed shifts from the last 30 days.",group:"Staff activity",access:"Moderator",page:"shifts"},
-    {cmd:"/access add role access",desc:"Give an existing Discord role moderator or senior access.",group:"Permissions",access:"Administrator",page:"access"},
-    {cmd:"/access remove role access",desc:"Remove a role from a command access level.",group:"Permissions",access:"Administrator",page:"access"},
-    {cmd:"/access list",desc:"Review roles allowed to use staff commands.",group:"Permissions",access:"Administrator",page:"access"},
-    {cmd:"/setup community",desc:"Choose the staff role and publish support and verify panels.",group:"Setup",access:"Administrator",page:"setup"},
-    {cmd:"/setup applications",desc:"Publish the staff information and application panel.",group:"Setup",access:"Administrator",page:"setup"},
-    {cmd:"/roles add role",desc:"Allow members to choose an existing server role.",group:"Roles",access:"Administrator",page:"setup"},
-    {cmd:"/roles pick",desc:"Choose your server's enabled self-service roles.",group:"Roles",access:"Everyone",page:"setup"},
+    {name:"Connect ER:LC", cmd:"/server connect", desc:"Connect this server's ER:LC private-server API key.", access:"Manage Server", page:"connection", focus:"#apiServerKey", permission:"canManageSettings"},
+    {name:"Server status", cmd:"/server status", desc:"View the live server and capacity.", access:"Members", page:"server"},
+    {name:"Live players", cmd:"/server players", desc:"View the current player roster.", access:"Members", page:"server"},
+    {name:"Ban records", cmd:"/server bans", desc:"Search this server's ER:LC ban list.", access:"Moderator", page:"bans", focus:"#banSearch", permission:"canModerate"},
+    {name:"Check a ban", cmd:"/server check", desc:"Check a Roblox ID against the ban list.", access:"Moderator", page:"moderation", focus:"#lookup-id", permission:"canModerate"},
+    {name:"Kick a player", cmd:"/server kick", desc:"Review and confirm a kick for an online player.", access:"Moderator", page:"moderation", focus:"[data-action-type='kick'] input", permission:"canModerate"},
+    {name:"Ban a player", cmd:"/server ban", desc:"Review and confirm a ban for a Roblox user.", access:"Senior staff", page:"moderation", focus:"[data-action-type='ban'] input", permission:"canSenior"},
+    {name:"Remove a ban", cmd:"/server unban", desc:"Open the unban form and review the removal.", access:"Senior staff", page:"moderation", focus:"[data-action-type='unban'] input", permission:"canSenior"},
   ];
-  const state={players:[],bans:[],pending:null};
   const pageTitle=name=>$("#page-"+name)?.dataset.title || name;
   function showPage(name) {
     if (!$("#page-"+name)) name="overview";
     if(currentAccess&&((name==="moderation"||name==="bans")&&!currentAccess.canModerate)){name="overview";toast("This page requires the Discord Staff role.","error");}
-    if(currentAccess&&name==="staff-access"&&!currentAccess.isOwner){name="overview";toast("Only the server owner can manage staff access.","error");}
-    if(currentAccess&&name==="connection"&&!currentAccess.isOwner){name="overview";toast("Only the Discord server owner can connect the ER:LC API.","error");}
+    if(currentAccess&&name==="staff-access"&&(!currentAccess.isOwner || currentAccess.usesJoinCodes===false)){name="overview";}
+    if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
+    if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to configure roles and log channels.","error");}
     $$(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
     $$(".nav-item").forEach(node=>node.classList.toggle("active",node.dataset.page===name));
     $("#crumbName").textContent=pageTitle(name);
     history.replaceState(null,"","#"+(name==="overview"?"dashboard":name));
     $("#sidebar").classList.remove("open");
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
+    if(name==="roles") loadSettings();
   }
   const fmt=value=>Number.isFinite(Number(value))?String(value):"—";
   const now=()=>new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-  function record(message,ok=true) {
-    let rows=[]; try{rows=JSON.parse(sessionStorage.getItem("pm_erlc_activity")||"[]");}catch{}
-    rows.unshift({message,at:now(),ok}); sessionStorage.setItem("pm_erlc_activity",JSON.stringify(rows.slice(0,8))); renderActivity();
-  }
-  function renderActivity() {
-    let rows=[]; try{rows=JSON.parse(sessionStorage.getItem("pm_erlc_activity")||"[]");}catch{}
-    const host=$("#activityFeed");
-    if(!rows.length){host.innerHTML='<div class="empty"><strong>No actions this session</strong>Confirmed web actions will appear here.</div>';return;}
-    host.innerHTML=rows.map(r=>'<div class="feed-row"><i class="status-dot '+(r.ok?"ok":"bad")+'"></i><span>'+esc(r.message)+'<small>'+esc(r.at)+' · this browser</small></span></div>').join("");
-  }
   function setConnected(connected,label) {
     const pill=$("#connectionPill"); pill.classList.toggle("online",connected); pill.classList.toggle("offline",!connected);
     $("#connectionLabel").textContent=label||(connected?"ER:LC connected":"API unavailable");
@@ -193,6 +186,7 @@
       $("#serverPagePlayers").textContent=fmt(server.players); $("#serverPageCapacity").textContent=fmt(server.maxPlayers); $("#serverPageUpdated").textContent=now();
       $("#navPlayers").textContent=fmt(server.players); return true;
     } catch(error) {
+      if (error.name === "AbortError") return false;
       setConnected(false,"ER:LC offline"); $("#overviewServerName").textContent="ER:LC connection unavailable";
       $("#statPlayers").textContent="—"; $("#overviewPlayers").textContent="—"; $("#overviewCapacity").textContent="—";
       $("#sideServerState").textContent=error.message.includes("Sign in")?"Sign in required":"Check server key";
@@ -206,34 +200,107 @@
   }
   async function loadServer() {
     if(!await loadHealth())return;
-    try {const data=await api("/api/players");state.players=data.players||[];$("#playersTable").innerHTML=playersHtml(state.players);$("#overviewRoster").innerHTML=playersHtml(state.players,5);$("#rosterCount").textContent=state.players.length+" player"+(state.players.length===1?"":"s");}
-    catch(error){$("#playersTable").innerHTML='<div class="empty"><strong>Could not load roster</strong>'+esc(error.message)+'</div>';}
+    try {const data=await api("/api/players");const players=data.players||[];$("#playersTable").innerHTML=playersHtml(players);$("#overviewRoster").innerHTML=playersHtml(players,5);$("#rosterCount").textContent=players.length+" player"+(players.length===1?"":"s");}
+    catch(error){if(error.name!=="AbortError")$("#playersTable").innerHTML='<div class="empty"><strong>Could not load roster</strong>'+esc(error.message)+'</div>';}
   }
   function bansHtml(bans) {
     if(!bans.length)return '<div class="empty"><strong>No ban entries returned</strong>The API ban list is empty.</div>';
-    return '<div class="table-wrap"><table><thead><tr><th>Player</th><th>Roblox ID</th><th>Action</th></tr></thead><tbody>'+bans.map(b=>'<tr><td class="player-name">'+esc(b.name)+'</td><td class="mono">'+esc(b.id)+'</td><td><button class="copy" data-copy="/erlc unban '+esc(b.id)+' reason">Copy unban command</button></td></tr>').join("")+'</tbody></table></div>';
+    const actions = currentAccess?.canSenior === true;
+    return '<div class="table-wrap"><table><thead><tr><th>Player</th><th>Roblox ID</th>'+(actions ? '<th>Action</th>' : '')+'</tr></thead><tbody>'+bans.map(b=>'<tr><td class="player-name">'+esc(b.name)+'</td><td class="mono">'+esc(b.id)+'</td>'+(actions ? '<td><button class="btn small" type="button" data-unban-id="'+esc(b.id)+'">Review unban</button></td>' : '')+'</tr>').join("")+'</tbody></table></div>';
   }
   function applyBanSearch(){const q=$("#banSearch").value.toLowerCase();$$("#bansTable tbody tr").forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));}
   async function loadBans() {
-    try{const data=await api("/api/bans");state.bans=data.bans||[];$("#bansTable").innerHTML=bansHtml(state.bans);$("#banCount").textContent=state.bans.length+" record"+(state.bans.length===1?"":"s");$("#statBans").textContent=String(state.bans.length);applyBanSearch();}
-    catch(error){$("#bansTable").innerHTML='<div class="empty"><strong>Could not load ban list</strong>'+esc(error.message)+'</div>';$("#statBans").textContent="—";}
+    try{const data=await api("/api/bans");const bans=data.bans||[];$("#bansTable").innerHTML=bansHtml(bans);$("#banCount").textContent=bans.length+" record"+(bans.length===1?"":"s");$("#statBans").textContent=String(bans.length);applyBanSearch();}
+    catch(error){if(error.name==="AbortError")return;$("#bansTable").innerHTML='<div class="empty"><strong>Could not load ban list</strong>'+esc(error.message)+'</div>';$("#statBans").textContent="—";}
+  }
+  function canOpenCommand(item) {
+    return !item.permission || currentAccess?.[item.permission] === true;
   }
   function openPageForCommand(cmd) {
-    const item=commands.find(c=>c.cmd===cmd); if(!item)return;
+    const item = commands.find(c => c.cmd === cmd);
+    if (!item || !canOpenCommand(item)) return;
     showPage(item.page);
-    if(cmd.includes("check-ban"))$("#lookup-id").focus();
-    else if(cmd.includes("kick")||cmd.includes("ban")||cmd.includes("unban"))$("[data-action-type='"+cmd.split(" ")[1]+"'] input[name='roblox_id']")?.focus();
-    else if(item.group!=="ER:LC")toast("Copy the slash command and run it in Discord; the bot database bridge is not connected yet.");
+    if (item.focus) $(item.focus)?.focus();
   }
   function renderLibrary(query="") {
-    const filtered=commands.filter(c=>(c.cmd+" "+c.desc+" "+c.group+" "+c.access).toLowerCase().includes(query.toLowerCase()));
-    $("#commandLibrary").innerHTML=filtered.map(c=>'<article class="command-card"><div class="command-head"><code class="command-code">'+esc(c.cmd)+'</code><span class="command-group">'+esc(c.group)+'</span></div><p>'+esc(c.desc)+'</p><div class="command-meta"><span class="pill '+(c.group==="ER:LC"?"live":"discord")+'">'+esc(c.access)+'</span><button class="btn small" data-open-command="'+esc(c.cmd)+'">Open</button></div></article>').join("")||'<div class="empty">No command matches that search.</div>';
+    const available = commands.filter(canOpenCommand);
+    $("#commandCount").textContent = String(available.length);
+    const filtered=available.filter(c=>(c.name+" "+c.cmd+" "+c.desc+" "+c.access).toLowerCase().includes(query.toLowerCase()));
+    $("#commandLibrary").innerHTML=filtered.map(c=>'<article class="command-card"><div class="command-head"><h3>'+esc(c.name)+'</h3></div><p>'+esc(c.desc)+'</p><div class="command-meta"><span class="pill live">'+esc(c.access)+'</span><button class="btn small" type="button" data-open-command="'+esc(c.cmd)+'">Open</button></div></article>').join("")||'<div class="empty">No command matches that search.</div>';
   }
-  const commandTile=(cmd,desc,access)=>'<article class="action-tile"><div class="tile-top"><span class="tile-icon">⌘</span><span class="pill discord">'+esc(access)+'</span></div><div class="tile-title"><code>'+esc(cmd)+'</code></div><div class="tile-desc">'+esc(desc)+'</div><div class="tile-footer"><button class="copy" data-copy="'+esc(cmd)+'">Copy command</button><span class="pill discord">Discord bot</span></div></article>';
-  $("#shiftCommands").innerHTML='<article class="card form-card"><h3>Shift timer</h3><p>Choose the Discord member whose shift is being managed.</p><div class="field"><label>Discord user ID</label><input inputmode="numeric" placeholder="Member ID"></div><div class="bridge-actions"><button class="btn" disabled title="Needs the Discord bot bridge">Start shift</button><button class="btn" disabled title="Needs the Discord bot bridge">End shift</button></div></article><article class="card form-card"><h3>Shift reports</h3><p>Check an active timer or completed time for a member.</p><div class="field"><label>Discord user ID</label><input inputmode="numeric" placeholder="Member ID"></div><div class="bridge-actions"><button class="btn" disabled title="Needs the Discord bot bridge">View status</button><button class="btn" disabled title="Needs the Discord bot bridge">View summary</button></div></article>';
-  $("#roleCommands").innerHTML='<article class="card form-card"><h3>Add command access</h3><p>Choose an existing Discord role and access tier.</p><div class="form-grid"><div class="field full"><label>Role ID</label><input inputmode="numeric" placeholder="Existing role ID"></div><div class="field full"><label>Access tier</label><select><option>Moderator commands</option><option>Senior moderation (ban/unban)</option></select></div><div class="field full bridge-actions"><button class="btn primary" disabled title="Needs the Discord bot bridge">Add role</button><button class="btn" disabled title="Needs the Discord bot bridge">Remove role</button></div></div></article><article class="card form-card"><h3>Current access</h3><p>View the roles currently allowed to use staff commands.</p><div class="empty"><strong>Live role list needs the bot bridge</strong>The bot’s role configuration remains in its local database.</div><button class="btn" disabled title="Needs the Discord bot bridge">Load roles</button></article>';
-  $("#setupCommands").innerHTML='<article class="card form-card"><h3>Community setup</h3><p>Configure the staff role and support/verification panels.</p><div class="form-grid"><div class="field full"><label>Staff role ID</label><input inputmode="numeric" placeholder="Discord role ID"></div><div class="field"><label>Support channel ID</label><input inputmode="numeric" placeholder="Channel ID"></div><div class="field"><label>Verification channel ID</label><input inputmode="numeric" placeholder="Channel ID"></div><div class="field full"><button class="btn" disabled title="Needs the Discord bot bridge">Publish panels</button></div></div></article><article class="card form-card"><h3>Role panels</h3><p>Publish color roles and notification pings.</p><div class="field"><label>Channel ID</label><input inputmode="numeric" placeholder="Discord channel ID"></div><div class="bridge-actions"><button class="btn" disabled title="Needs the Discord bot bridge">Publish role panels</button></div></article><article class="card form-card"><h3>Staff applications</h3><p>Publish the application panel in a selected channel.</p><div class="field"><label>Channel ID <span class="muted">(optional)</span></label><input inputmode="numeric" placeholder="Use configured channel"></div><div class="bridge-actions"><button class="btn" disabled title="Needs the Discord bot bridge">Publish application panel</button></div></article>';
-  renderLibrary(); renderActivity();
+  const permissions = { monitor: "View server", moderate: "Check bans and kick", ban: "Ban and unban" };
+  const logLabels = { shift_logs: "Shift logs", command_logs: "Command logs", moderation_logs: "Moderation logs" };
+  const option = (id, name, selected) => '<option value="'+esc(id)+'"'+(selected ? " selected" : "")+'>'+esc(name)+'</option>';
+  function displayWorkspaces(access) {
+    const guilds = Array.isArray(access?.guilds) ? access.guilds : [];
+    const selected = guilds.find(guild => String(guild.id) === activeGuildId);
+    for (const picker of $$("[data-workspace-picker]")) {
+      picker.innerHTML = guilds.map(guild => option(guild.id, guild.name, guild === selected)).join("");
+      picker.disabled = guilds.length < 2;
+    }
+    $("#gateWorkspace").hidden = !sessionToken || guilds.length < 2;
+    $("#crumbGuild").textContent = selected?.name || "ER:LC";
+    const shiftLink = $("#openShiftGuild");
+    shiftLink.hidden = !/^[0-9]{17,20}$/.test(activeGuildId);
+    if (shiftLink.hidden) shiftLink.removeAttribute("href");
+    else shiftLink.href = "https://discord.com/channels/" + activeGuildId;
+  }
+
+  function showSettings(data) {
+    const roles = Array.isArray(data.roles) ? data.roles : [];
+    const channels = Array.isArray(data.channels) ? data.channels : [];
+    const rolePermissions = data.rolePermissions || {};
+    $("#roleGrants").innerHTML = roles.length ? roles.map(role => {
+      const current = rolePermissions[role.id] || [];
+      const checks = Object.entries(permissions).map(([key, label]) =>
+        '<label class="check-label"><input type="checkbox" value="'+key+'"'+(current.includes(key) ? " checked" : "")+'> '+esc(label)+'</label>'
+      ).join("");
+      return '<fieldset class="role-grant" data-role-id="'+esc(role.id)+'"><legend>'+esc(role.name)+'</legend><div class="permission-choices">'+checks+'</div></fieldset>';
+    }).join("") : '<p class="muted">No configurable roles in this Discord server.</p>';
+    $("#logChannels").innerHTML = Object.entries(logLabels).map(([key, label]) => {
+      const saved = data.logChannels?.[key];
+      return '<div class="field"><label for="'+key+'">'+label+'</label><select name="'+key+'" id="'+key+'">'+option("", "Off", !saved)+
+        channels.map(c=>option(c.id, "#"+c.name, String(c.id)===String(saved))).join("")+'</select></div>';
+    }).join("");
+    $("#saveGuildSettings").disabled = false;
+  }
+  async function loadSettings() {
+    $("#saveGuildSettings").disabled = true;
+    $("#roleGrants").replaceChildren();
+    $("#logChannels").replaceChildren();
+    $("#guildSettingsStatus").textContent = "Loading server settings…";
+    try {
+      const data = await request("/api/settings", sessionToken);
+      showSettings(data);
+      $("#guildSettingsStatus").textContent = "";
+    } catch (error) {
+      if (error.name !== "AbortError") $("#guildSettingsStatus").textContent = error.message;
+    }
+  }
+  $("#guildSettings").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("#saveGuildSettings");
+    const status = $("#guildSettingsStatus");
+    if (!currentAccess?.canManageSettings || button.disabled) return;
+    const rolePermissions = Object.fromEntries($$("[data-role-id]").map(row => [
+      row.dataset.roleId, $$("input:checked", row).map(input => input.value),
+    ]).filter(([, grants]) => grants.length));
+    const logChannels = Object.fromEntries([...new FormData(event.currentTarget)].filter(([key]) =>
+      Object.hasOwn(logLabels, key)
+    ));
+    const guildId = activeGuildId;
+    button.disabled = true;
+    status.textContent = "Saving…";
+    try {
+      showSettings(await request("/api/settings", sessionToken, "PUT", { rolePermissions, logChannels }));
+      status.textContent = "Server settings saved.";
+    } catch (error) {
+      if (error.name !== "AbortError") status.textContent = error.message;
+    } finally {
+      if (guildId === activeGuildId) button.disabled = false;
+    }
+  });
+  renderLibrary();
 
   let pending=null;
   const modal=$("#actionModal");
@@ -242,8 +309,8 @@
   $("#cancelAction").addEventListener("click",closeModal); modal.addEventListener("click",e=>{if(e.target===modal)closeModal();}); document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
   $("#confirmAction").addEventListener("click",async()=>{
     if(!pending)return;const data=pending;$("#confirmAction").disabled=true;$("#confirmAction").textContent="Sending…";
-    try{const result=await api("/api/command",{method:"POST",body:JSON.stringify({...data,confirmation:true,senior_ack:data.senior_ack===true})});record(result.message,true);toast(result.message,"success");closeModal();if(data.action==="kick")await loadServer();if(data.action==="ban"||data.action==="unban")await loadBans();}
-    catch(error){record(data.action+" "+data.roblox_id+" failed: "+error.message,false);toast(error.message,"error");}
+    try{const result=await api("/api/command",{method:"POST",body:JSON.stringify({...data,confirmation:true,senior_ack:data.senior_ack===true})});toast(result.message,"success");closeModal();if(data.action==="kick")await loadServer();if(data.action==="ban"||data.action==="unban")await loadBans();}
+    catch(error){if(error.name!=="AbortError")toast(error.message,"error");}
     finally{$("#confirmAction").disabled=false;$("#confirmAction").textContent="Confirm and send";}
   });
   $$("[data-page]").forEach(node=>node.addEventListener("click",()=>showPage(node.dataset.page)));
@@ -252,10 +319,23 @@
   $("#refreshButton").addEventListener("click",refresh);
   $$("[data-action='connect']").forEach(node=>node.addEventListener("click",async()=>{node.disabled=true;try{if(await loadHealth()){toast("ER:LC API connection is active.","success");await loadServer();}else toast("Could not connect. Check the private-server key.","error");}finally{node.disabled=false;}}));
   $$("[data-action='load-bans']").forEach(node=>node.addEventListener("click",loadBans));
+  $("[data-action='check-ban']").addEventListener("click",()=>openPageForCommand("/server check"));
+  $("[data-action='ban']").addEventListener("click",()=>openPageForCommand("/server ban"));
   $$("[data-moderation-form]").forEach(form=>form.addEventListener("submit",event=>{event.preventDefault();const values=new FormData(form);const senior=Boolean(values.get("senior_ack"));if((form.dataset.actionType==="ban"||form.dataset.actionType==="unban")&&!senior)return toast("Confirm senior moderation authority before proceeding.","error");openModal({action:form.dataset.actionType,roblox_id:String(values.get("roblox_id")||"").trim(),reason:String(values.get("reason")||"").trim(),senior_ack:senior});}));
-  $("[data-lookup-form]").addEventListener("submit",async event=>{event.preventDefault();const id=$("#lookup-id").value.trim(),box=$("#lookupResult");box.innerHTML='<p class="muted result-line">Checking live ban list…</p>';try{const result=await api("/api/check-ban?roblox_id="+encodeURIComponent(id));box.innerHTML='<div class="tag '+(result.banned?"red":"green")+' result-line">'+(result.banned?"BANNED":"NOT BANNED")+'</div><p class="result-copy">'+esc(result.message)+'</p>';record("Checked ban status for "+id,true);}catch(error){box.innerHTML='<p class="result-copy error-text">'+esc(error.message)+'</p>';}});
+  $("[data-lookup-form]").addEventListener("submit",async event=>{event.preventDefault();const id=$("#lookup-id").value.trim(),box=$("#lookupResult");box.innerHTML='<p class="muted result-line">Checking live ban list…</p>';try{const result=await api("/api/check-ban?roblox_id="+encodeURIComponent(id));box.innerHTML='<div class="tag '+(result.banned?"red":"green")+' result-line">'+(result.banned?"BANNED":"NOT BANNED")+'</div><p class="result-copy">'+esc(result.message)+'</p>';}catch(error){if(error.name!=="AbortError")box.innerHTML='<p class="result-copy error-text">'+esc(error.message)+'</p>';}});
   $("#banSearch").addEventListener("input",applyBanSearch); $("#commandSearch").addEventListener("input",event=>renderLibrary(event.target.value));
-  document.addEventListener("click",async event=>{const opener=event.target.closest("[data-open-command]");if(opener){openPageForCommand(opener.dataset.openCommand);return;}const copy=event.target.closest("[data-copy]");if(copy){try{await navigator.clipboard.writeText(copy.dataset.copy);toast("Copied "+copy.dataset.copy,"success");}catch{toast(copy.dataset.copy);}}});
+  document.addEventListener("click", event => {
+    const opener = event.target.closest("[data-open-command]");
+    if (opener) openPageForCommand(opener.dataset.openCommand);
+    const unban = event.target.closest("[data-unban-id]");
+    if (unban && currentAccess?.canSenior) {
+      const form = $("[data-action-type='unban']");
+      form.reset();
+      form.elements.roblox_id.value = unban.dataset.unbanId;
+      showPage("moderation");
+      form.elements.reason.focus();
+    }
+  });
   function gateMessage(message,error=false){const node=$("#gateStatus");node.textContent=message;node.classList.toggle("gate-error",error);}
   function entryMessage(message,error=false){const node=$("#entryStatus");node.textContent=message;node.classList.toggle("gate-error",error);}
   async function prepareSignIn(){
@@ -280,33 +360,89 @@
     $("#siteEntryGate").hidden=true;$("#dashboardApp").hidden=true;$("#accessGate").hidden=false;
     $("#gateSignOut").hidden=!sessionToken;$("#discordSignIn").hidden=Boolean(sessionToken);
     $("#refreshAccess").hidden=!sessionToken;
+    $("#joinCodeInfo").hidden=access?.usesJoinCodes===false;
     if(errorMessage){$("#gateTitle").textContent="Sign-in needs attention";gateMessage(errorMessage,true);$("#gateJoinForm").hidden=true;return;}
     if(!sessionToken){$("#gateTitle").textContent="Sign in to continue";gateMessage("Sign in with Discord to check your server membership.");$("#gateJoinForm").hidden=true;$("#joinCaptchaMount").hidden=true;$("#loginCaptchaMount").hidden=false;return;}
+    if(access?.usesJoinCodes===false || access?.status==="forbidden"){
+      $("#gateTitle").textContent="Access to this server is restricted";
+      gateMessage("Ask a Discord administrator in this server to grant your role access.");
+      $("#gateJoinForm").hidden=true;$("#joinCaptchaMount").hidden=true;$("#loginCaptchaMount").hidden=true;
+      return;
+    }
     if(access.status==="pending"){$("#gateTitle").textContent="Request waiting for review";gateMessage("Your join request is with the server owner. Check again after they review it.");$("#gateJoinForm").hidden=true;$("#joinCaptchaMount").hidden=true;$("#loginCaptchaMount").hidden=true;return;}
     $("#gateTitle").textContent="Enter your moderator code";
     gateMessage("Signed in as "+access.user.name+". Enter the code shared by the server owner; access still needs owner approval.");
     $("#gateJoinForm").hidden=false;$("#loginCaptchaMount").hidden=true;$("#joinCaptchaMount").hidden=false;
     renderCaptcha("join").catch(error=>gateMessage(error.message,true));
   }
-  async function loadDashboardAccess(){
+  async function loadDashboardAccess(guildId = activeGuildId){
     if(!sessionToken){displayGate(null);prepareSignIn();return;}
     try{
-      currentAccess=await callServer("getDashboardAccess",sessionToken);
+      currentAccess=await request("/api/access", sessionToken, "GET", undefined, guildId);
+      activeGuildId=String(currentAccess.guildId || guildId || "");
+      displayWorkspaces(currentAccess);
       if(!currentAccess.canView){displayGate(currentAccess);$("#discordSignIn").hidden=true;return;}
       $("#siteEntryGate").hidden=true;$("#accessGate").hidden=true;$("#dashboardApp").hidden=false;
-      $("#currentUserName").textContent=currentAccess.user.name;$("#currentUserRole").textContent=currentAccess.isOwner?"Server owner":(currentAccess.canSenior?"HR moderator":(currentAccess.canModerate?"Staff moderator":"Approved · staff role needed"));
+      $("#currentUserName").textContent=currentAccess.user.name;
+      $("#currentUserRole").textContent=currentAccess.isOwner ? "Server owner" :
+        currentAccess.canManageSettings ? "Server manager" :
+        currentAccess.canSenior ? "Senior moderator" :
+        currentAccess.canModerate ? "Moderator" : "Read-only access";
       $("#userAvatar").textContent=(currentAccess.user.name||"PM").slice(0,2).toUpperCase();
-      $("#staffAccessNav").hidden=!currentAccess.isOwner;
-      $("#serverConnectionNav").hidden=!currentAccess.isOwner;
-      $("#ownerConnectButton").hidden=!currentAccess.isOwner;
+      $("#staffAccessNav").hidden=!currentAccess.isOwner || currentAccess.usesJoinCodes===false;
+      $("#serverConnectionNav").hidden=!currentAccess.canManageSettings;
+      $("#ownerConnectButton").hidden=!currentAccess.canManageSettings;
+      $("#rolesNav").hidden=!currentAccess.canManageSettings;
+      $("#shiftLogSettings").hidden=!currentAccess.canManageSettings;
       $$("[data-page='moderation'],[data-page='bans']").forEach(node=>node.hidden=!currentAccess.canModerate);
-      $("#page-moderation").querySelectorAll("[data-action-type='ban'],[data-action-type='unban']").forEach(node=>node.hidden=!currentAccess.canSenior);
-      if(!currentAccess.canModerate)toast("You have dashboard access. Add the configured Discord Staff role to use moderation tools.","error");
+      $("[data-action='check-ban']").hidden=!currentAccess.canModerate;
+      $("[data-action='ban']").hidden=!currentAccess.canSenior;
+      $$("#page-moderation [data-action-type='ban'],#page-moderation [data-action-type='unban']").forEach(node=>node.closest("article").hidden=!currentAccess.canSenior);
+      renderLibrary($("#commandSearch").value);
       const wanted=location.hash.replace(/^#\/?/,"");
       const route=wanted===""||wanted==="dashboard"||wanted==="join"?"overview":wanted;
-      showPage((route==="staff-access"&&!currentAccess.isOwner)||(route==="connection"&&!currentAccess.isOwner)||(route==="moderation"&&!currentAccess.canModerate)||(route==="bans"&&!currentAccess.canModerate)?"overview":route);
-      loadHealth().then(connected=>{if(connected){loadServer();if(currentAccess.canModerate)loadBans();}});
-    }catch(error){sessionStorage.removeItem("pm_discord_session");sessionToken="";currentAccess=null;displayGate(null,error.message);prepareSignIn();}
+      showPage(route);
+      const activeId = activeGuildId;
+      loadHealth().then(connected=>{if(connected && activeGuildId===activeId){loadServer();if(currentAccess?.canModerate)loadBans();}});
+    }catch(error){
+      if (error.name === "AbortError") return;
+      if (guildId && error.status !== 401) {
+        displayWorkspaces(currentAccess);
+        displayGate(currentAccess,error.message);
+        return;
+      }
+      sessionStorage.removeItem("pm_discord_session");sessionToken="";currentAccess=null;displayGate(null,error.message);prepareSignIn();
+    }
+  }
+  for (const picker of $$("[data-workspace-picker]")) {
+    picker.addEventListener("change", async () => {
+      const guildId = picker.value;
+      if (!guildId || guildId === activeGuildId) return;
+      workspaceRequests.abort();
+      workspaceRequests = new AbortController();
+      for (const node of $$("[data-workspace-picker]")) node.disabled = true;
+      closeModal();
+      $("#modalSummary").replaceChildren();
+      $("#toast").textContent = "";
+      $("#toast").className = "toast";
+      for (const form of $$("[data-moderation-form], [data-lookup-form]")) form.reset();
+      for (const id of ["lookupResult", "overviewRoster", "playersTable", "bansTable", "roleGrants", "logChannels", "pendingRequests", "approvedMembers", "activeCode"]) {
+        $("#"+id).replaceChildren();
+      }
+      for (const id of ["overviewPlayers", "overviewCapacity", "overviewUpdated", "statPlayers", "statBans", "serverPagePlayers", "serverPageCapacity", "serverPageUpdated", "navPlayers", "rosterCount", "banCount", "requestCount", "statStatus", "apiState", "connectionLabel", "serverPageStatus", "sideServerState", "guildSettingsStatus", "apiConnectionStatus"]) {
+        $("#"+id).textContent = "—";
+      }
+      $("#apiServerKey").value = "";
+      $("#overviewServerName").textContent = "ER:LC private server";
+      $("#serverPageName").textContent = "ER:LC private server";
+      $("#dashboardApp").hidden = true;
+      $("#accessGate").hidden = false;
+      $("#gateTitle").textContent = "Opening server";
+      $("#gateJoinForm").hidden = true;
+      gateMessage("Checking your Discord role…");
+      history.replaceState(null, "", "#dashboard");
+      await loadDashboardAccess(guildId);
+    });
   }
   function showEntryGate(){
     $("#dashboardApp").hidden=true;
@@ -355,7 +491,7 @@
     catch(error){resetCaptcha("join");gateMessage(error.message,true);}
   });
   $("#joinCodeInput").addEventListener("keydown",event=>{if(event.key==="Enter")$("#submitJoinCode").click();});
-  $("#refreshAccess").addEventListener("click",loadDashboardAccess);
+  $("#refreshAccess").addEventListener("click",()=>loadDashboardAccess());
   async function signOut(){const token=sessionToken;sessionStorage.removeItem("pm_login_flow_started");sessionStorage.removeItem("pm_discord_session");sessionToken="";currentAccess=null;try{if(token)await callServer("logoutDashboard",token);}catch{}location.hash="";location.reload();}
   $("#gateSignOut").addEventListener("click",signOut);$("#signOutButton").addEventListener("click",signOut);
   async function loadOwnerRequests(){
@@ -383,7 +519,7 @@
   });
   $("#connectErlcButton").addEventListener("click",async()=>{
     const input=$("#apiServerKey"),button=$("#connectErlcButton"),status=$("#apiConnectionStatus");
-    if(!currentAccess||!currentAccess.isOwner){status.textContent="Only the Discord server owner can connect this API key.";status.className="api-connect-status error";return;}
+    if(!currentAccess?.canManageSettings){status.textContent="Manage Server is required to connect this API key.";status.className="api-connect-status error";return;}
     const key=input.value.trim();
     if(!key){status.textContent="Paste your ER:LC private-server API key first.";status.className="api-connect-status error";input.focus();return;}
     input.value="";button.disabled=true;button.textContent="Testing…";status.textContent="Checking the key with your ER:LC server…";status.className="api-connect-status";

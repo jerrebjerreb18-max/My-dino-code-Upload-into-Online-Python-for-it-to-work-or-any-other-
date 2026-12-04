@@ -186,10 +186,22 @@ test("dashboard keys, access and private log settings stay within the selected D
   assert.equal((await setLogs(other, PUBLIC)).status, 400);
   assert.equal((await setLogs(other, OTHER_LOG)).status, 200);
   assert.equal((await setLogs(home, HOME_LOG)).status, 200);
-  assert.deepEqual((await bridge({ guild_id: OTHER, action: "settings" })).body.logChannels, {
-    shift_logs: OTHER_LOG, command_logs: "", moderation_logs: OTHER_LOG,
+  const chatLogs = (actor, guild, channel) => web(actor, "/api/settings" + guild, "PUT", {
+    rolePermissions: { [ROLE]: ["monitor"] },
+    logChannels: { chat_logs: channel },
   });
-  assert.equal((await bridge({ guild_id: HOME, action: "settings" })).body.logChannels.shift_logs, HOME_LOG);
+  assert.equal((await chatLogs(owner, other, HOME_LOG)).status, 400);
+  assert.equal((await chatLogs(owner, other, PUBLIC)).status, 400);
+  assert.equal((await chatLogs(staff, other, OTHER_LOG)).status, 403);
+  assert.equal((await chatLogs(owner, other, OTHER_LOG)).body.logChannels.chat_logs, OTHER_LOG);
+  assert.equal((await setLogs(other, OTHER_LOG)).status, 200);
+  assert.deepEqual((await bridge({ guild_id: OTHER, action: "settings" })).body.logChannels, {
+    shift_logs: OTHER_LOG, command_logs: "", moderation_logs: OTHER_LOG, chat_logs: OTHER_LOG,
+  });
+  const homeLogs = (await bridge({ guild_id: HOME, action: "settings" })).body.logChannels;
+  assert.equal(homeLogs.shift_logs, HOME_LOG);
+  assert.equal(homeLogs.chat_logs, "");
+  assert.equal((await chatLogs(owner, other, "")).body.logChannels.chat_logs, "");
   assert.equal((await web(staff, "/api/access" + other)).body.canView, false);
   assert.equal((await web(staff, "/api/access" + home)).body.canView, true);
   assert.equal((await web(staff, "/api/access" + home)).body.canModerate, false);

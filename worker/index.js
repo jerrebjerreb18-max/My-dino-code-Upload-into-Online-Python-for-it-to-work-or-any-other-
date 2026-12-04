@@ -9,7 +9,7 @@ const MANAGE_GUILD = 1n << 5n;
 const VIEW_CHANNEL = 1n << 10n;
 const SEND_MESSAGES = 1n << 11n;
 const ROLE_GRANTS = ["monitor", "moderate", "ban"];
-const LOG_CHANNELS = ["shift_logs", "command_logs", "moderation_logs"];
+const LOG_CHANNELS = ["shift_logs", "command_logs", "moderation_logs", "chat_logs"];
 const BOT_MODULES = ["leveling", "raidProtection", "shifts", "ticketAI"];
 const ARCHIVE_PERMISSIONS = 1n << 14n | 1n << 15n | 1n << 16n;
 const BOT_BRIDGE_PATH = "/internal/discord/erlc";
@@ -688,17 +688,22 @@ async function dashboardSettings(request, env) {
       }
       if (grants.length) rolePermissions[id] = [...new Set(grants)];
     }
-    logChannels = {};
+    const updatedLogChannels = {};
     for (const key of LOG_CHANNELS) {
+      if (!Object.hasOwn(body.logChannels, key)) {
+        updatedLogChannels[key] = channelIds.has(logChannels[key]) ? logChannels[key] : "";
+        continue;
+      }
       const id = body.logChannels[key];
-      if (id !== undefined && id !== "" && !channelIds.has(id)) {
+      if (id !== "" && !channelIds.has(id)) {
         throw new HttpError(400, "Choose a private text channel from this server that the bot can post in.");
       }
-      logChannels[key] = id || "";
+      updatedLogChannels[key] = id;
     }
     if (Object.keys(body.logChannels).some(key => !LOG_CHANNELS.includes(key))) {
       throw new HttpError(400, "Choose a supported log category.");
     }
+    logChannels = updatedLogChannels;
     await writePrivateSetting(env, "GUILD_SETTINGS:" + session.guild.id, JSON.stringify({ rolePermissions, logChannels }));
   }
 

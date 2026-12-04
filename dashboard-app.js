@@ -233,7 +233,12 @@
     $("#commandLibrary").innerHTML=filtered.map(c=>'<article class="command-card"><div class="command-head"><h3>'+esc(c.name)+'</h3></div><p>'+esc(c.desc)+'</p><div class="command-meta"><span class="pill live">'+esc(c.access)+'</span><button class="btn small" type="button" data-open-command="'+esc(c.cmd)+'">Open</button></div></article>').join("")||'<div class="empty">No command matches that search.</div>';
   }
   const permissions = { monitor: "View server", moderate: "Check bans and kick", ban: "Ban and unban" };
-  const logLabels = { shift_logs: "Shift logs", command_logs: "Command logs", moderation_logs: "Moderation logs" };
+  const logLabels = {
+    shift_logs: "Shift logs",
+    command_logs: "Command logs",
+    moderation_logs: "Moderation logs",
+    chat_logs: "Chat edits and deletions",
+  };
   const option = (id, name, selected) => '<option value="'+esc(id)+'"'+(selected ? " selected" : "")+'>'+esc(name)+'</option>';
   function displayWorkspaces(access) {
     const guilds = Array.isArray(access?.guilds) ? access.guilds : [];

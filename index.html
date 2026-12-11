@@ -12,13 +12,15 @@
   <title>Potential Millionaires | DrawCoaster and Discord tools</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23c7f56f'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-family='Arial' font-weight='900' font-size='25' fill='%2311130f'%3EPM%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="studio.css?v=pm-olive">
+  <link rel="stylesheet" href="home.css">
 
   <link rel="stylesheet" href="cookie-notice.css">
   <script src="script.js" defer></script>
   <script src="cookie-notice.js" defer></script>
+  <script src="home.js" defer></script>
   <link rel="stylesheet" href="site-navigation.css"><script src="policy-gate.js"></script>
 </head>
-<body class="studio-site" data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
+<body class="studio-site coaster-landing" data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="pm-site-header">
     <div class="pm-nav-wrap">
@@ -32,20 +34,42 @@
     </div>
   </header>
 
-  <main class="wrap" id="main">
-    <section class="hero" id="work" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">Roblox coaster builder</p>
-        <h1 id="hero-title">DrawCoaster</h1>
-        <p>Draw the track, add lifts and boosts, and hop in the cart to see how it rides.</p>
-        <a class="button button-primary" href="https://www.roblox.com/games/93604002425617">Play on Roblox</a><a class="button button-outline" href="drawcoaster.html">How to play</a>
+  <main class="wrap coaster-home" id="main">
+    <section id="work" aria-labelledby="hero-title">
+      <div class="coaster-stage">
+        <div class="coaster-copy">
+          <p class="eyebrow">Coaster builder on Roblox</p>
+          <h1 id="hero-title">DrawCoaster</h1>
+          <p class="coaster-intro">Sketch a track, add lifts and boosts, then ride what you built.</p>
+          <div class="coaster-actions">
+            <a class="button button-primary" href="https://www.roblox.com/games/93604002425617">Play on Roblox <span aria-hidden="true">↗</span></a>
+            <a class="button button-outline" href="drawcoaster.html">How to play</a>
+          </div>
+        </div>
+        <figure class="coaster-scene" id="coaster-scene">
+          <div class="coaster-visual">
+            <img id="coaster-frame" src="assets/drawcoaster-ride-preview.webp" alt="A player rides a yellow cart toward a glowing lift on a pink track." width="1188" height="522" fetchpriority="high">
+            <video id="coaster-video" data-src="assets/drawcoaster-ride-preview.mp4" preload="none" muted playsinline loop aria-label="DrawCoaster gameplay preview" hidden></video>
+          </div>
+          <figcaption class="coaster-caption" id="coaster-caption" aria-live="polite">DrawCoaster gameplay</figcaption>
+          <button class="coaster-play" id="coaster-play" type="button" aria-controls="coaster-video" hidden>Play ride clip</button>
+        </figure>
       </div>
-      <figure class="hero-image">
-        <img src="assets/drawcoaster-ride.webp" alt="A yellow coaster cart rounding a bend on a pink track in DrawCoaster." width="960" height="450" fetchpriority="high">
-        <figcaption>DrawCoaster gameplay</figcaption>
-      </figure>
+      <div class="coaster-scenes" id="coaster-scenes" role="group" aria-label="DrawCoaster gameplay scenes" hidden>
+        <button type="button" data-scene="draw" aria-controls="coaster-scene" aria-pressed="false">
+          <img src="assets/drawcoaster-home-draw.webp" alt="" width="984" height="420" loading="lazy">
+          <span><strong>Draw</strong><small>Sketch the route</small></span>
+        </button>
+        <button type="button" data-scene="test" aria-controls="coaster-scene" aria-pressed="false">
+          <img src="assets/drawcoaster-obstacles.webp" alt="" width="960" height="450" loading="lazy">
+          <span><strong>Test</strong><small>Try the obstacles</small></span>
+        </button>
+        <button type="button" data-scene="ride" aria-controls="coaster-scene" aria-pressed="true">
+          <img src="assets/drawcoaster-ride-preview.webp" alt="" width="1188" height="522" loading="lazy">
+          <span><strong>Ride</strong><small>Watch a run</small></span>
+        </button>
+      </div>
     </section>
-
   </main>
 
   <footer class="site-footer">

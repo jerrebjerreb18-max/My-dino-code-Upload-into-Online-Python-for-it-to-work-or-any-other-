@@ -44,11 +44,21 @@
   window.addEventListener("pageshow", enforce);
   window.addEventListener("storage", event => { if (!event.key || event.key === key) enforce(); });
   document.addEventListener("DOMContentLoaded", () => {
+    const requestedPage = new URLSearchParams(location.search).get("next");
+    const next = siteDestination(requestedPage);
+    if (requestedPage && readable.has(location.pathname)) {
+      for (const link of document.querySelectorAll("a[href]")) {
+        const target = new URL(link.href, location.origin);
+        if (target.origin === location.origin && readable.has(target.pathname)) {
+          target.searchParams.set("next", next);
+          link.href = target.pathname + target.search + target.hash;
+        }
+      }
+    }
     const form = document.getElementById("policy-acceptance");
     if (!form) return;
     const status = document.getElementById("policy-acceptance-status");
     const alreadyAccepted = document.getElementById("policy-accepted");
-    const next = siteDestination(new URLSearchParams(location.search).get("next"));
     form.hidden = accepted();
     alreadyAccepted.hidden = !form.hidden;
     alreadyAccepted.querySelector("a").href = next;

@@ -5,24 +5,21 @@
   font-weight: 200 700;
 }
 
-.coaster-landing {
-  background: radial-gradient(ellipse at 82% 0, #343d2c 0, transparent 39rem), #1b1e19;
+.coaster-home, .coaster-home > section {
+  display: flex;
+  flex-direction: column;
 }
-
-.coaster-home {
-  width: min(80rem, 100% - var(--space) * 2);
-  padding-block: clamp(1.25rem, 3vw, 2.5rem);
-}
+.coaster-home { width: 100%; }
+.coaster-home > section { flex: 1; }
 
 .coaster-stage {
   display: grid;
+  flex: 1;
   position: relative;
   align-items: center;
-  min-height: clamp(25rem, 43vw, 32rem);
+  min-height: clamp(25rem, 32vw, 29rem);
   isolation: isolate;
-  background: #131811;
-  border: 1px solid #49513e;
-  border-radius: 1.1rem;
+  background: var(--pm-deep);
   overflow: clip;
 }
 
@@ -30,28 +27,27 @@
 .coaster-copy {
   position: relative;
   z-index: 1;
-  width: min(52%, 35rem);
-  padding: clamp(1.5rem, 4vw, 4.25rem);
+  width: min(56%, 58rem);
+  padding: clamp(2rem, 4vw, 4.5rem) 0 clamp(2rem, 4vw, 4.5rem) var(--pm-gutter);
 }
 .coaster-copy .eyebrow { margin-bottom: 1rem; }
 .coaster-copy h1 {
-  font: 650 clamp(3.2rem, 7.3vw, 6.7rem)/.98 Oswald, "Segoe UI", sans-serif;
+  font: 650 clamp(3.2rem, 7.5vw, 9.5rem)/.98 Oswald, "Segoe UI", sans-serif;
   letter-spacing: -.055em;
-  color: #f0f3e8;
+  color: var(--ink);
 }
 .coaster-intro {
   max-width: 24rem;
   margin-block: 1.4rem 1.75rem;
   font-size: clamp(1rem, 1.42vw, 1.22rem);
-  color: #d7ddcd;
+  color: var(--muted);
 }
 .coaster-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .coaster-actions .button-primary { gap: .65rem; }
-.coaster-actions .button-outline { background: #222820; }
 .coaster-actions .button { transition: background-color .18s, border-color .18s, color .18s; }
 
 .coaster-scene { align-self: stretch; position: relative; }
-.coaster-visual { position: absolute; inset: 0 0 0 25%; overflow: hidden; }
+.coaster-visual { position: absolute; inset: 0 0 0 26%; overflow: hidden; }
 .coaster-visual :is(img, video) {
   display: block;
   width: 100%;
@@ -65,37 +61,44 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #131811, #131811b8 24%, #13181100 68%),
-    linear-gradient(0deg, #101710cf, transparent 24%);
+  background: linear-gradient(90deg, var(--pm-deep), #0b111add 16%, #0b111a61 38%, transparent 65%),
+    linear-gradient(0deg, #0b111adc, transparent 28%);
 }
-.coaster-caption, .coaster-play {
+.coaster-scene-tools {
   position: absolute;
+  inset-inline: var(--pm-gutter);
   bottom: 1.25rem;
-  z-index: 2;
-  color: #f3f5ec;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem 1rem;
+  color: var(--ink);
   font-size: .85rem;
+  pointer-events: none;
 }
-.coaster-caption { right: 1.35rem; padding: .5rem 0; text-align: right; }
-.coaster-scene.has-video .coaster-caption { right: 10rem; }
 .coaster-play {
-  right: 1.25rem;
-  min-height: 2.55rem;
-  padding: .45rem .8rem;
-  border: 1px solid #e4f0db8c;
+  pointer-events: auto;
+  flex: none;
+  min-height: 2.75rem;
+  padding: .45rem .9rem;
+  border: 1px solid #8a9ab0;
   border-radius: .4rem;
-  background: #161d16e8;
+  background: var(--pm-deep);
+  color: var(--ink);
   cursor: pointer;
   font-weight: 700;
 }
-.coaster-play:hover { background: var(--lime); border-color: var(--lime); color: #131811; }
+.coaster-play:hover { background: var(--lime); border-color: var(--lime); color: var(--background); }
 .coaster-play:disabled { cursor: wait; }
 .coaster-landing [hidden] { display: none !important; }
 
 .coaster-scenes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .7rem;
-  margin-top: .8rem;
+  gap: clamp(.55rem, 1.35vw, 1rem);
+  padding: 1rem var(--pm-gutter);
+  background: var(--pm-deep);
+  border-top: 1px solid var(--line);
 }
 .coaster-scenes button {
   display: flex;
@@ -105,14 +108,14 @@
   padding: .6rem;
   color: var(--ink);
   text-align: left;
-  background: #232920;
-  border: 1px solid #3c4636;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: .6rem;
   cursor: pointer;
   transition: background-color .2s, border-color .2s;
 }
-.coaster-scenes button:hover { border-color: #83966d; background: #2c3726; }
-.coaster-scenes button[aria-pressed="true"] { border-color: var(--lime); background: #2c3726; }
+.coaster-scenes button:hover { border-color: var(--pm-dim); background: var(--card); }
+.coaster-scenes button[aria-pressed="true"] { border-color: var(--lime); background: var(--card); }
 .coaster-scenes img {
   width: min(31%, 7.5rem);
   height: auto;
@@ -122,20 +125,19 @@
 }
 .coaster-scenes strong, .coaster-scenes small { display: block; }
 .coaster-scenes strong { font-size: 1.05rem; }
-.coaster-scenes small { color: #c7d0bc; font-size: .85rem; }
+.coaster-scenes small { color: var(--muted); font-size: .85rem; }
 .coaster-scenes [aria-pressed="true"] strong { color: var(--lime); }
 
 @media (max-width: 54rem) {
   .coaster-stage { display: flex; flex-direction: column; min-height: 0; align-items: stretch; }
-  .coaster-copy { width: auto; padding: clamp(1.4rem, 4.5vw, 2.6rem); }
-  .coaster-copy h1 { font-size: clamp(3.25rem, 10.2vw, 5.5rem); }
+  .coaster-copy { width: auto; padding: clamp(2rem, 6vw, 3.5rem) var(--pm-gutter); }
+  .coaster-copy h1 { font-size: clamp(3rem, 10.2vw, 5.5rem); }
   .coaster-intro { margin-block: 1rem 1.2rem; }
   .coaster-scene { aspect-ratio: 16 / 9; }
   .coaster-visual { inset: 0; }
-  .coaster-visual::after { background: linear-gradient(0deg, #101710d9, transparent 37%); }
-  .coaster-caption { right: .75rem; bottom: .7rem; }
-  .coaster-play { right: .75rem; bottom: .7rem; }
-  .coaster-scene.has-video .coaster-caption { left: .75rem; right: 8.3rem; text-align: left; }
+  .coaster-visual::after { background: linear-gradient(0deg, #0b111adc, transparent 45%); }
+  .coaster-scene-tools { bottom: .75rem; }
+  .coaster-scene.has-video .coaster-scene-tools { justify-content: space-between; }
 }
 
 @media (max-width: 34rem) {

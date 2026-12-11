@@ -1,5 +1,4 @@
 .plans-page {
-  width: min(57rem, 100% - var(--space) * 2);
   padding-block: clamp(2.5rem, 5vw, 4rem) clamp(2.5rem, 7vw, 5rem);
 }
 
@@ -16,15 +15,14 @@
 .plan-card {
   padding: clamp(1.25rem, 3.5vw, 2rem);
   border: 1px solid var(--line);
-  border-top: 3px solid #626a5e;
+  border-top: 3px solid var(--pm-dim);
   border-radius: .7rem;
   background: var(--panel);
 }
 
 .plan-pro {
-  border-color: #566646;
   border-top-color: var(--lime);
-  background: linear-gradient(160deg, #343e29, #282f23 68%);
+  background: linear-gradient(155deg, var(--pm-card), var(--panel) 70%);
 }
 
 .plan-title {
@@ -38,7 +36,7 @@
 .plan-title h2 { font-size: 1.85rem; }
 .plan-availability {
   padding: .24rem .55rem;
-  border: 1px solid #6c8053;
+  border: 1px solid var(--line);
   border-radius: .3rem;
   color: var(--lime);
   font-size: .79rem;
@@ -60,6 +58,7 @@
 
 .plan-features {
   display: grid;
+  align-content: start;
   gap: .8rem;
   margin: 1.35rem 0 0;
   padding: 1.2rem 0 0;
@@ -80,9 +79,13 @@
   rotate: -45deg;
 }
 
-.plan-billing { margin-top: 1.6rem; padding-left: 1rem; border-left: 2px solid #6c8053; }
+.plan-billing { margin-top: 1.6rem; padding-left: 1rem; border-left: 2px solid var(--line); }
 .plan-billing h2 { font-size: 1.15rem; letter-spacing: -.015em; }
-.plan-billing p { margin-top: .45rem; color: var(--muted); }
+.plan-billing p { max-width: 75ch; margin-top: .45rem; color: var(--muted); }
+
+@media (min-width: 40.01rem) {
+  .plan-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; }
+}
 .plan-billing a { color: var(--lime); text-underline-offset: .18em; }
 
 @media (max-width: 40rem) {

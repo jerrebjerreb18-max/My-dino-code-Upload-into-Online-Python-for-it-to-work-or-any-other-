@@ -6,9 +6,9 @@
   gap: clamp(1.5rem, 6vw, 6rem);
   align-items: center;
   padding: clamp(1.35rem, 5vw, 3.5rem);
-  border: 1px solid #465a3d;
+  border: 1px solid var(--line);
   border-radius: .9rem;
-  background: #2c3628;
+  background: var(--panel);
 }
 .support-intro h1 { font-size: clamp(2.55rem, 6vw, 4.5rem); }
 .support-intro p {
@@ -17,11 +17,11 @@
   font-size: clamp(1rem, 2vw, 1.15rem);
   color: var(--muted);
 }
-.support-start { border-top: 1px solid #52634a; }
+.support-start { border-top: 1px solid var(--line); }
 .support-start a {
   display: block;
   padding: .75rem 0;
-  border-bottom: 1px solid #52634a;
+  border-bottom: 1px solid var(--line);
   text-decoration: none;
 }
 .support-start a:hover strong { color: var(--lime); text-decoration: underline; text-underline-offset: .2em; }
@@ -40,7 +40,7 @@
   width: 100%;
   min-height: 2.9rem;
   padding: .6rem .75rem;
-  border: 1px solid #576253;
+  border: 1px solid var(--line);
   border-radius: .4rem;
   background: var(--panel);
   color: var(--ink);
@@ -50,7 +50,7 @@
 .support-page select:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 .support-controls input::placeholder { color: var(--muted); }
 .support-count { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
-.support-guides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.support-guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .8rem; }
 .support-guide {
   min-width: 0;
   padding: clamp(1rem, 2.5vw, 1.5rem);
@@ -60,7 +60,7 @@
 }
 .support-guide:target { border-color: var(--lime); }
 .support-guide h3 { font-size: clamp(1.2rem, 2.15vw, 1.5rem); }
-.support-guide p { margin-top: .65rem; color: var(--muted); }
+.support-guide p { max-width: 70ch; margin-top: .65rem; color: var(--muted); }
 .support-guide p a, .support-more a { color: var(--lime); text-underline-offset: .21em; }
 .support-guide-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; }
 .support-guide-heading a { color: var(--muted); font-size: .9rem; text-underline-offset: .21em; }

@@ -1,29 +1,100 @@
-.legal-page{min-height:100vh;background:#11130f;color:#eef1e7}
-.legal-main{width:min(100% - 48px,880px);margin:0 auto;padding:72px 0 90px}
-.legal-kicker{margin:0 0 10px;color:#c7f56f;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.16em;text-transform:uppercase}
-.legal-title{margin:0;color:#eef1e7;font-size:clamp(38px,7vw,66px);line-height:.98;letter-spacing:-.055em}
-.legal-intro{max-width:700px;margin:20px 0 0;color:#aeb4a5;font-size:15px;line-height:1.75}
-.legal-meta{margin-top:22px;color:#909787;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
-.legal-content{margin-top:34px;padding:clamp(22px,5vw,48px);border:1px solid #30352b;border-radius:16px;background:#171a14}
-.legal-content h2{margin:32px 0 10px;color:#d8f49d;font-size:20px;letter-spacing:-.025em}
-.legal-content h2:first-child{margin-top:0}
-.legal-content p,.legal-content li{color:#c2c7ba;font-size:13px;line-height:1.8}
-.legal-content ul{padding-left:21px}
-.legal-content li+li{margin-top:5px}
-.legal-content a{color:#c7f56f;text-decoration:underline;text-underline-offset:3px}
-.legal-note{margin-top:24px;padding:15px 17px;border:1px solid #3a4c2e;border-radius:10px;background:#1d2718;color:#c3ceb8;font-size:12px;line-height:1.7}
-.legal-page .site-footer{margin-top:0}
-.footer-links{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
-.footer-links a{color:#a3a99a}
-.legal-footer{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;padding:20px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}
-.legal-footer a:hover{color:var(--lime)}
-.policy-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
-.policy-card{display:flex;min-height:112px;flex-direction:column;justify-content:space-between;padding:18px 20px;border:1px solid #343a30;border-radius:12px;background:#1c2019;transition:border-color .18s ease,transform .18s ease}
-.policy-card:hover,.policy-card:focus-visible{border-color:#819d53;transform:translateY(-2px)}
-.policy-card strong{color:#e5e9db;font-size:15px}
-.policy-card span{color:#aeb4a5;font-size:12px;line-height:1.6}
-.policy-card em{align-self:flex-end;color:#c7f56f;font:normal 18px var(--mono)}
-@media(max-width:560px){.policy-directory{grid-template-columns:1fr}}
-.legal-page .header-inner{min-height:82px;height:auto;gap:24px;padding-block:12px}
-.legal-page .primary-nav{position:static;display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,2vw,28px);flex-wrap:wrap}
-@media(max-width:640px){.legal-main{width:min(100% - 36px,880px);padding:40px 0 58px}.legal-content{padding:21px 18px}.legal-content h2{font-size:18px}.footer-links{margin-left:auto;justify-content:flex-start}.legal-page .header-inner{align-items:flex-start;padding-block:12px}.legal-page .primary-nav{position:static;display:flex;flex:1;justify-content:flex-end;gap:6px 14px;font-size:10px}.legal-page .primary-nav>a{padding:2px}.legal-page .primary-nav .nav-cta{margin-top:0;text-align:center}}
+.legal-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.5rem, 3.5vw, 4rem);
+  align-content: start;
+  align-items: start;
+  width: calc(100% - var(--pm-gutter) * 2);
+  margin-inline: auto;
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+.legal-kicker {
+  margin: 0 0 .65rem;
+  color: var(--pm-lime);
+  font: .7rem ui-monospace, Consolas, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.legal-title {
+  margin: 0;
+  font-size: clamp(2.375rem, 4vw, 4rem);
+  line-height: 1;
+  letter-spacing: -.055em;
+  overflow-wrap: anywhere;
+}
+.legal-intro { max-width: 62ch; margin: 1.15rem 0 0; color: var(--pm-muted); font-size: 1rem; line-height: 1.65; }
+.legal-meta { margin: 1.2rem 0 0; color: var(--pm-dim); font: .72rem/1.6 ui-monospace, Consolas, monospace; }
+.legal-content {
+  min-width: 0;
+  padding: clamp(1.15rem, 3vw, 3rem);
+  border: 1px solid var(--pm-line);
+  border-radius: .85rem;
+  background: var(--pm-panel);
+}
+.legal-content > :is(p, ul, ol):not(.policy-directory, .legal-note) { max-width: 76ch; }
+.legal-content h2 { margin: 2rem 0 .6rem; color: var(--pm-ink); font-size: 1.23rem; letter-spacing: -.025em; }
+.legal-content h2:first-child { margin-top: 0; }
+.legal-content :is(p, li) { color: var(--pm-muted); font-size: .94rem; line-height: 1.75; }
+.legal-content ul:not(.policy-directory) { padding-left: 1.35rem; }
+.legal-content li + li { margin-top: .35rem; }
+.legal-content a {
+  color: var(--pm-lime);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+}
+.legal-content a:focus-visible, .pm-policy-agreement :is(button, input):focus-visible {
+  outline: 2px solid var(--pm-lime);
+  outline-offset: 3px;
+}
+.legal-note {
+  margin: 1.5rem 0 0;
+  padding: .9rem 1rem;
+  border: 1px solid var(--pm-line);
+  border-radius: .6rem;
+  background: var(--pm-card);
+  color: var(--pm-muted);
+  font-size: .875rem;
+  line-height: 1.7;
+}
+.legal-page .site-footer { margin-top: 0; }
+.legal-page .footer-bottom {
+  min-height: 4.5rem;
+  padding-block: 1rem;
+  justify-content: space-between;
+  color: var(--pm-muted);
+  font: .875rem/1.5 "Segoe UI", system-ui, sans-serif;
+}
+.footer-links { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+.legal-page .footer-links a { color: var(--pm-muted); }
+.legal-page .footer-links a:hover { color: var(--pm-lime); }
+
+.policy-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: .8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.policy-directory li + li { margin-top: 0; }
+.legal-content .policy-card {
+  display: flex;
+  height: 100%;
+  min-height: 8rem;
+  flex-direction: column;
+  gap: .35rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--pm-line);
+  border-radius: .65rem;
+  background: var(--pm-card);
+  text-decoration: none;
+}
+.legal-content .policy-card:hover { border-color: var(--pm-lime); }
+.policy-card strong { color: var(--pm-ink); font-size: 1.05rem; }
+.policy-card span { color: var(--pm-muted); font-size: .875rem; line-height: 1.6; }
+.policy-card em { align-self: flex-end; margin-top: auto; font: normal 1rem ui-monospace, Consolas, monospace; }
+
+@media (min-width: 60rem) {
+  .legal-main { grid-template-columns: clamp(15rem, 23vw, 25rem) minmax(0, 1fr); }
+}

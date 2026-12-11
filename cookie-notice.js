@@ -32,11 +32,11 @@
     preferencesAllowed: () => readChoice()?.preferences === true
   };
 
-  if (notice && !readChoice()) notice.hidden = false;
+  if (notice && window.PM_POLICY?.accepted() && !readChoice()) notice.hidden = false;
   acceptButtons.forEach((button) => button.addEventListener("click", () => saveChoice(true)));
   essentialButtons.forEach((button) => button.addEventListener("click", () => saveChoice(false)));
   settingsButtons.forEach((button) => button.addEventListener("click", () => {
-    if (!notice) return;
+    if (!notice || !window.PM_POLICY?.accepted()) return;
     notice.hidden = false;
     notice.querySelector('[data-cookie-choice="preferences"]')?.focus();
   }));

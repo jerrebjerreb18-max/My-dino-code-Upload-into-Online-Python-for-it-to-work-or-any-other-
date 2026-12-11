@@ -12,18 +12,26 @@
   <script src="script.js" defer></script>
   <script src="cookie-notice.js" defer></script>
   <title>Cookies and Browser Storage — Potential Millionaires</title>
+  <link rel="stylesheet" href="site-navigation.css"><script src="policy-gate.js"></script>
 </head>
 <body class="legal-page">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header"><div class="header-inner wrap">
-    <a class="brand" href="index.html" aria-label="Potential Millionaires home"><span class="brand-mark" aria-hidden="true">PM</span><span class="brand-name">Potential <b>Millionaires</b><small>INDEPENDENT GAME STUDIO</small></span></a>
-    <nav class="primary-nav" aria-label="Page navigation"><a href="index.html">Home</a><a href="policies.html">All policies</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a data-config-link="discordInviteUrl" data-unavailable-label="Discord support" href="index.html#community">Discord support ↗</a></nav>
-  </div></header>
+  <header class="pm-site-header">
+    <div class="pm-nav-wrap">
+      <a class="pm-home" href="index.html" aria-label="Potential Millionaires home">PM</a>
+      <nav class="pm-nav" aria-label="Main navigation">
+        <a href="news.html">News</a>
+        <a href="dashboards.html">Dashboards</a>
+        <a href="policies.html">Policies</a>
+        <a class="pm-login" href="dashboard.html?workspace=bot">Log in</a>
+      </nav>
+    </div>
+  </header>
   <main class="legal-main" id="main">
     <p class="legal-kicker">Browser storage</p>
     <h1 class="legal-title">Cookies and browser storage</h1>
     <p class="legal-intro">We do not use advertising or analytics cookies. We use local and session browser storage for your privacy choice and requested dashboard features; this page explains what is stored and how to change your choice.</p>
-    <p class="legal-meta">Last updated: 14 November 2026</p>
+    <p class="legal-meta">Last updated: 11 December 2026</p>
     <article class="legal-content">
       <h2>1. Cookies and similar technologies</h2>
       <p>The current site code does not set HTTP cookies for analytics, advertising, or social-media tracking. It does use local storage and session storage. Cloudflare Turnstile may use browser storage, such as cookies or local storage, to keep its security challenge working. It is shown when entering the Discord Bot Dashboard, signing in, or submitting a moderator code, and is not used for ads or analytics. These are similar browser technologies and may be treated like cookies under applicable rules, including Belgian guidance, so we disclose them here.</p>
@@ -32,6 +40,7 @@
       <h2>2. Storage used by this site</h2>
       <ul>
         <li><strong>Essential — privacy choice:</strong> local storage remembers whether you selected “Accept preferences” or “Essential only.” The choice expires after 180 days so the site can remember your privacy setting.</li>
+        <li><strong>Essential — policy acceptance:</strong> the site saves the policy version you accepted in local storage or session storage. This lets you navigate the site and sign in without agreeing again on each page. Clearing the saved acceptance or a new policy version requires a fresh agreement. Optional preferences are a separate choice.</li>
         <li><strong>Essential — dashboard sign-in:</strong> session storage holds the temporary Discord dashboard session in the browser session. The server-side session expires within six hours, and signing out asks the server to remove it.</li>
         <li><strong>Essential — bot protection:</strong> Cloudflare Turnstile may use browser storage while checking dashboard entry, sign-in, and moderator-code requests. Cloudflare controls that challenge storage under its own privacy notice.</li>
         <li><strong>Functional preference — dashboard address:</strong> the backend address you enter is held in session storage by default. If you select “Accept preferences,” the dashboard may remember that address in local storage on that browser. Choose “Essential only” to keep it only in session storage.</li>

@@ -5,8 +5,15 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 .bridge-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.result-line{margin:10px 0}.result-copy{font-size:10px;color:var(--muted);margin:8px 0 0}.error-text{color:var(--red)}.feed-row{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid #ffffff0b;font-size:10px}.feed-row:last-child{border-bottom:0}.feed-row .status-dot{flex:none;margin-top:5px}.feed-row .status-dot.ok{background:var(--mint)}.feed-row .status-dot.bad{background:var(--red)}.feed-row small{display:block;color:var(--dim);font-size:9px;margin-top:3px}
 
-</style></head>
-<body>
+.dashboard-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px}
+.dashboard-switch [aria-pressed="true"]{border-color:var(--lime);color:var(--lime);background:#26331f}
+.bot-shortcuts{margin:0 0 16px}
+#erlcOverviewContent>.api-card{margin-bottom:16px}
+</style>
+  <link rel="stylesheet" href="site-navigation.css">
+  <script src="policy-gate.js"></script>
+</head>
+<body data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
 <style>.api-connect-layout{max-width:760px}.api-connect-card{margin-top:16px}.api-connect-card h2{margin:0 0 8px;font-size:17px}.api-connect-card>p{margin:0 0 18px;color:var(--muted);font-size:12px}.api-key-field{display:grid;gap:8px}.api-key-field label{font-size:11px;font-weight:650}.api-key-field input{width:100%;min-height:46px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:#10151c;color:var(--text)}.api-key-field input:focus{outline:2px solid var(--mint);outline-offset:2px}.api-connect-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:13px}.api-connect-status{min-height:22px;margin:12px 0 0;font-size:11px;color:var(--muted)}.api-connect-status.success{color:var(--mint)}.api-connect-status.error{color:var(--red)}.api-key-safety{margin-top:16px;padding:13px 15px;border:1px solid #31423b;border-radius:9px;background:#121b1a;color:#bbcac3;font-size:11px;line-height:1.65}.api-key-safety strong{color:var(--mint)}</style>
 <style>
 [hidden]{display:none!important}.app[hidden]{display:none!important}.staff-access-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:start}.staff-approved{grid-column:1/-1}#accessGate,#siteEntryGate{min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#28372f 0,transparent 50%),var(--bg)}#accessGate[hidden],#siteEntryGate[hidden]{display:none!important}.gate-card{width:min(540px,100%);padding:26px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 28px 90px #0006}.gate-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}.gate-brand .brandmark{flex:none}.gate-card h1{font-size:25px;letter-spacing:-.04em;margin:0 0 8px}.gate-card>p,.gate-copy{font-size:12px;color:var(--muted);line-height:1.65}.gate-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}.gate-status{padding:12px;margin-top:14px;background:#11171e;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:11px}.gate-error{color:var(--red)}.gate-input{width:100%;background:#11171e;color:var(--text);border:1px solid #394653;border-radius:8px;padding:12px;font:14px ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}.gate-field{display:grid;gap:7px;margin-top:18px}.gate-field label{font-size:11px;color:#c8d0d8}.owner-code{font:700 18px ui-monospace,Consolas,monospace;color:var(--lime);letter-spacing:.12em;overflow-wrap:anywhere}.member-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 4px;border-bottom:1px solid #ffffff0d;font-size:11px}.member-row:last-child{border-bottom:0}.member-row small{display:block;color:var(--muted);margin-top:3px}.member-buttons{display:flex;gap:6px;flex:none}.request-count{font:10px ui-monospace,Consolas,monospace;color:var(--mint)}
@@ -58,41 +65,44 @@
 </section>
 <div class="app" id="dashboardApp" hidden>
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="#dashboard" target="_self"><span class="brandmark">PM</span><span class="brandcopy"><strong>POTENTIAL MILLIONAIRES</strong><small>DISCORD BOT DASHBOARD</small></span></a>
+    <a class="brand" href="index.html" target="_self"><span class="brandmark" aria-hidden="true">PM</span><span class="brandcopy"><strong>Potential Millionaires</strong><small>Dashboard</small></span></a>
+    <div class="dashboard-switch" role="group" aria-label="Dashboard type">
+      <button class="btn small" type="button" data-dashboard="bot" aria-pressed="true">Discord bot</button>
+      <button class="btn small" type="button" data-dashboard="erlc" aria-pressed="false">ER:LC</button>
+    </div>
     <div class="workspace-picker field"><label for="workspaceGuild">Discord server</label><select id="workspaceGuild" data-workspace-picker></select><small id="sideServerState">Checking ER:LC…</small></div>
     <nav aria-label="Dashboard navigation">
-      <p class="nav-label">Control room</p><div class="nav-group">
+      <p class="nav-label" data-dashboard-nav="erlc">ER:LC server</p><div class="nav-group" data-dashboard-nav="erlc">
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="server"><span class="nav-icon">⌁</span>Live server<span class="badge" id="navPlayers">—</span></button>
         <button class="nav-item" data-page="moderation"><span class="nav-icon">◈</span>Moderation</button>
         <button class="nav-item" data-page="bans"><span class="nav-icon">▤</span>Ban records</button>
-      </div>
-      <p class="nav-label nav-gap">Community tools</p><div class="nav-group">
-        <button class="nav-item" data-page="shifts" id="shiftsNav"><span class="nav-icon">◷</span>Shifts</button>
-        <button class="nav-item" data-page="bot" id="botDashboardNav" hidden><span class="nav-icon">◎</span>CommunityDesk</button>
-        <button class="nav-item" data-page="roles" id="rolesNav" hidden><span class="nav-icon">⚿</span>Roles &amp; logs</button>
         <button class="nav-item" data-page="commands"><span class="nav-icon">⌘</span>Command library<span class="badge" id="commandCount">—</span></button>
-        <button class="nav-item" data-page="connection" id="serverConnectionNav" hidden><span class="nav-icon">🔌</span>Connect ER:LC</button>
-        <button class="nav-item" data-page="staff-access" id="staffAccessNav" hidden><span class="nav-icon">🔑</span>Staff access</button>
+        <button class="nav-item" data-page="connection" id="serverConnectionNav" hidden><span class="nav-icon">↗</span>Connect ER:LC</button>
+      </div>
+      <p class="nav-label" data-dashboard-nav="bot">Discord bot</p><div class="nav-group" data-dashboard-nav="bot">
+        <button class="nav-item" data-page="bot"><span class="nav-icon">◎</span>Bot settings</button>
+        <button class="nav-item" data-page="roles" id="rolesNav" hidden><span class="nav-icon">⚿</span>Roles &amp; logs</button>
+        <button class="nav-item" data-page="shifts" id="shiftsNav"><span class="nav-icon">◷</span>Shifts</button>
+        <button class="nav-item" data-page="staff-access" id="staffAccessNav" hidden><span class="nav-icon">◇</span>Staff access</button>
       </div>
     </nav>
     <div class="sidebar-spacer"></div>
-    <div class="private-note"><b><i></i> Discord verified</b>ER:LC actions check your approved dashboard access and current Discord role.</div>
     <div class="side-user"><span class="avatar" id="userAvatar">PM</span><span class="user-label"><b id="currentUserName">Discord member</b><small id="currentUserRole">Checking access…</small></span><button class="btn small quiet" id="signOutButton" type="button">Sign out</button></div>
   </aside>
   <main class="main">
     <header class="topbar"><div class="crumb-wrap"><button class="btn mobile-menu" id="menuButton" aria-label="Open navigation">☰</button><div class="crumb"><span id="crumbGuild">ER:LC</span> <span class="muted">/</span> <strong id="crumbName">Overview</strong></div></div><div class="top-actions"><div class="connection-pill" id="connectionPill"><i class="status-dot"></i><span id="connectionLabel">Checking ER:LC</span></div><button class="btn small" id="refreshButton">↻ <span>Refresh</span></button></div></header>
     <div class="content">
       <section class="page active" id="page-overview" data-title="Overview">
-        <div class="page-head"><div><p class="eyebrow">PRIVATE SERVER / OPERATIONS</p><h1>Command the server.</h1><p class="sub">Live ER:LC controls for your selected Discord server.</p></div><div class="api-connect-actions"><button class="btn primary" data-action="connect">↗ Check connection</button><button class="btn" data-page="connection" id="ownerConnectButton" hidden>Connect ER:LC</button></div></div>
-        <div class="hero">
-          <article class="card hero-card"><p class="eyebrow">ER:LC API / SERVER OPERATIONS</p><h2>Everything to keep<br><span>the server moving.</span></h2><p>Check who’s in game, review ban records, and send carefully confirmed moderation actions from one place.</p><div class="hero-actions"><button class="btn primary" data-page="moderation">Open moderation <span>→</span></button><button class="btn quiet" data-page="server">View live roster</button></div></article>
-          <article class="card api-card"><div class="api-top"><span class="api-title">Private server connection</span><span class="api-state" id="apiState">CHECKING</span></div><div><div class="server-name" id="overviewServerName">ER:LC private server</div><div class="server-id">SERVER KEY · PRIVATE</div><div class="server-details"><span><b id="overviewPlayers">—</b>Players</span><span><b id="overviewCapacity">—</b>Capacity</span><span><b id="overviewUpdated">—</b>Last sync</span></div></div><button class="btn small" data-action="connect">Test connection</button></article>
-        </div>
-        <div class="grid stats"><article class="card stat"><div class="stat-label">Players online</div><div class="stat-value" id="statPlayers">—</div><div class="stat-hint">Current server roster</div></article><article class="card stat"><div class="stat-label">Server status</div><div class="stat-value status-value" id="statStatus">Checking…</div><div class="stat-hint">ER:LC API connection</div></article><article class="card stat"><div class="stat-label">Ban records</div><div class="stat-value" id="statBans">—</div><div class="stat-hint">Current private-server list</div></article><article class="card stat"><div class="stat-label">Live ER:LC controls</div><div class="stat-value">08</div><div class="stat-hint">Server and moderation actions</div></article></div>
+        <div class="page-head"><div><h1>ER:LC overview</h1><p class="sub">Players and moderation for your selected private server.</p></div><button class="btn" data-page="connection" id="ownerConnectButton" hidden>Connection settings</button></div>
+        <article class="card empty" id="erlcSetupNeeded" hidden><strong>ER:LC setup required</strong>Ask a Discord server manager to connect the private-server API key.</article>
+        <div id="erlcOverviewContent">
+        <article class="card api-card"><div class="api-top"><span class="api-title">Private server</span><span class="api-state" id="apiState">CHECKING</span></div><div><div class="server-name" id="overviewServerName">ER:LC private server</div><div class="server-details"><span><b id="overviewPlayers">—</b>Players</span><span><b id="overviewCapacity">—</b>Capacity</span><span><b id="overviewUpdated">—</b>Last sync</span></div></div></article>
+        <div class="grid stats"><article class="card stat"><div class="stat-label">Players online</div><div class="stat-value" id="statPlayers">—</div></article><article class="card stat"><div class="stat-label">Server status</div><div class="stat-value status-value" id="statStatus">Checking…</div></article><article class="card stat"><div class="stat-label">Ban records</div><div class="stat-value" id="statBans">—</div></article></div>
         <div class="section-row"><div><h2>Quick actions</h2><p>Shortcuts to the most-used ER:LC tools.</p></div><button class="btn small" data-page="commands">All commands →</button></div>
         <div class="quick-grid"><button class="quick" data-page="server"><span class="qicon">⌁</span><b>View players</b><small>Live server roster</small></button><button class="quick" data-page="bans"><span class="qicon">▤</span><b>Review bans</b><small>Search ban records</small></button><button class="quick" data-action="check-ban"><span class="qicon">⌕</span><b>Check a Roblox ID</b><small>Look up ban status</small></button><button class="quick" data-action="ban"><span class="qicon">⊘</span><b>Ban a player</b><small>Senior moderation</small></button></div>
         <div class="section-row"><article class="card overview-roster"><div class="card-title"><h3>Players in server</h3><button class="btn small" data-page="server">Full roster</button></div><div id="overviewRoster"><div class="empty"><strong>Waiting for server data</strong>Connect the ER:LC API to load players.</div></div></article></div>
+        </div>
       </section>
       <section class="page" id="page-server" data-title="Live server"><div class="page-head"><div><p class="eyebrow">LIVE / ER:LC</p><h1>Live server</h1><p class="sub">Refresh the server connection and current player roster.</p></div><button class="btn primary" data-action="connect">↻ Refresh server</button></div><div class="grid stats compact-stats"><article class="card stat"><div class="stat-label">Server status</div><div class="stat-value status-value" id="serverPageStatus">—</div><div class="stat-hint" id="serverPageName">Private server</div></article><article class="card stat"><div class="stat-label">Players online</div><div class="stat-value" id="serverPagePlayers">—</div><div class="stat-hint">Active roster</div></article><article class="card stat"><div class="stat-label">Max players</div><div class="stat-value" id="serverPageCapacity">—</div><div class="stat-hint">Server capacity</div></article><article class="card stat"><div class="stat-label">Last synced</div><div class="stat-value small-value" id="serverPageUpdated">—</div><div class="stat-hint">Refresh at any time</div></article></div><article class="card"><div class="card-title"><h3>Current roster</h3><span id="rosterCount">0 players</span></div><div class="table-wrap" id="playersTable"><div class="empty"><strong>Roster is not loaded</strong>Use refresh to fetch the live player list.</div></div></article></section>
       <section class="page" id="page-moderation" data-title="Moderation"><div class="page-head"><div><p class="eyebrow">STAFF ACTIONS / CONFIRM BEFORE SEND</p><h1>Moderation</h1><p class="sub">Review and confirm every action. Dashboard actions are sent directly to your connected ER:LC server.</p></div><span class="tag yellow">Ban & unban are high impact</span></div><div class="tile-grid"><article class="card form-card"><h3>Check ban status</h3><p>Look up a numeric Roblox user ID in the live ban list.</p><form class="form-grid" data-lookup-form><div class="field full"><label for="lookup-id">Roblox user ID</label><input id="lookup-id" name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="e.g. 123456789"></div><div class="field full"><button class="btn" type="submit">Check ban list →</button></div></form><div id="lookupResult"></div></article>
@@ -116,6 +126,8 @@
       </section>
       <section class="page" id="page-bot" data-title="CommunityDesk">
         <div class="page-head"><div><h1>CommunityDesk</h1><p class="sub" id="botWorkspace">Manage the bot in the selected Discord server.</p></div><a class="btn" id="openBotGuild" target="_blank" rel="noopener noreferrer">Open Discord ↗</a></div>
+        <div class="hero-actions bot-shortcuts"><a class="btn" href="support.html#commands">Bot command guide</a><button type="button" class="btn" data-page="roles" id="openBotRoles">Roles &amp; log channels</button></div>
+        <p class="muted" id="botReadOnly" hidden>A member with Manage Server can change the bot settings.</p>
         <form id="botSettings">
           <div class="grid guild-settings-grid">
             <article class="card form-card"><h2>Modules</h2><p>Choose which features run in this server.</p><div id="botModules"></div></article>

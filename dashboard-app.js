@@ -1,4 +1,5 @@
 (() => {
+  if (!window.PM_POLICY?.accepted()) return;
   const $ = (selector, root=document) => root.querySelector(selector);
   const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
   const toast = (message, type="") => {
@@ -9,6 +10,13 @@
   let sessionToken = "";
   let currentAccess = null;
   let activeGuildId = "";
+  const sections = {
+    bot: new Set(["bot", "roles", "shifts", "staff-access"]),
+    erlc: new Set(["overview", "server", "moderation", "bans", "commands", "connection"]),
+  };
+  const initialMode = new URLSearchParams(location.search).get("workspace");
+  let dashboardMode = ["bot", "erlc"].includes(initialMode) ? initialMode
+    : sections.erlc.has(location.hash.slice(1)) ? "erlc" : "bot";
   let workspaceRequests = new AbortController();
   let turnstilePromise = null;
   const captchaTokens = { login: "", join: "", entry: "" };
@@ -154,11 +162,15 @@
   ];
   const pageTitle=name=>$("#page-"+name)?.dataset.title || name;
   function showPage(name) {
-    if (!$("#page-"+name)) name="overview";
+    const landing = dashboardMode === "bot" ? "bot" : "overview";
+    if (!sections[dashboardMode].has(name)) name = landing;
     if(currentAccess&&((name==="moderation"||name==="bans")&&!currentAccess.canModerate)){name="overview";toast("This page requires the Discord Staff role.","error");}
-    if(currentAccess&&name==="staff-access"&&(!currentAccess.isOwner || currentAccess.usesJoinCodes===false)){name="overview";}
+    if(currentAccess&&name==="staff-access"&&(!currentAccess.isOwner || currentAccess.usesJoinCodes===false)){name="bot";}
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
-    if(currentAccess&&["roles","bot"].includes(name)&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to change this server’s settings.","error");}
+    if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="bot";toast("Manage Server is required to change this server’s settings.","error");}
+    if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured) {
+      name = currentAccess.canManageSettings ? "connection" : "overview";
+    }
     $$(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
     $$(".nav-item").forEach(node=>node.classList.toggle("active",node.dataset.page===name));
     $("#crumbName").textContent=pageTitle(name);
@@ -166,15 +178,50 @@
     $("#sidebar").classList.remove("open");
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="roles") loadSettings();
-    if(name==="bot") loadBotSettings();
+    if(name==="bot" && currentAccess?.canManageSettings) loadBotSettings();
+  }
+  function showDashboard(mode, wanted) {
+    dashboardMode = mode;
+    const locationWithMode = new URL(location.href);
+    locationWithMode.searchParams.set("workspace", mode);
+    history.replaceState(null, "", locationWithMode);
+    $$("[data-dashboard]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.dashboard === mode)));
+    $$("[data-dashboard-nav]").forEach(node => node.hidden = node.dataset.dashboardNav !== mode);
+    const connected = currentAccess.erlcConfigured;
+    $("#erlcSetupNeeded").hidden = connected;
+    $("#erlcOverviewContent").hidden = !connected;
+    $("nav [data-page='overview']").hidden = !connected && currentAccess.canManageSettings;
+    if (!connected) $("#apiConnectionStatus").textContent = "";
+    $("#serverConnectionNav").hidden = !currentAccess.canManageSettings;
+    $("#ownerConnectButton").hidden = !currentAccess.canManageSettings;
+    $$("nav [data-page='server'], nav [data-page='moderation'], nav [data-page='bans'], nav [data-page='commands']")
+      .forEach(node => node.hidden = !connected || (["moderation", "bans"].includes(node.dataset.page) && !currentAccess.canModerate));
+    $("#crumbGuild").textContent = mode === "bot" ? "Discord bot" : "ER:LC";
+    $("#sideServerState").textContent = mode === "bot" ? "Discord connected" : connected ? "Checking ER:LC…" : "API key needed";
+    $("#connectionLabel").textContent = $("#sideServerState").textContent;
+    $("#connectionPill").classList.toggle("online", mode === "bot");
+    $("#connectionPill").classList.toggle("offline", mode === "erlc" && !connected);
+    $("#refreshButton").hidden = mode === "erlc" && !connected;
+    showPage(wanted);
+    if (mode === "erlc" && connected) {
+      const guildId = activeGuildId;
+      loadHealth().then(available => {
+        if (available && dashboardMode === "erlc" && guildId === activeGuildId && $("#page-overview").classList.contains("active")) {
+          loadServer();
+          if (currentAccess.canModerate) loadBans();
+        }
+      });
+    }
   }
   const fmt=value=>Number.isFinite(Number(value))?String(value):"—";
   const now=()=>new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
   function setConnected(connected,label) {
-    const pill=$("#connectionPill"); pill.classList.toggle("online",connected); pill.classList.toggle("offline",!connected);
-    $("#connectionLabel").textContent=label||(connected?"ER:LC connected":"API unavailable");
+    if (dashboardMode === "erlc") {
+      const pill=$("#connectionPill"); pill.classList.toggle("online",connected); pill.classList.toggle("offline",!connected);
+      $("#connectionLabel").textContent=label||(connected?"ER:LC connected":"API unavailable");
+      $("#sideServerState").textContent=connected?"ER:LC connected":"API unavailable";
+    }
     $("#apiState").textContent=connected?"CONNECTED":"OFFLINE"; $("#apiState").classList.toggle("online",connected);
-    $("#sideServerState").textContent=connected?"ER:LC connected":"API unavailable";
     $("#statStatus").textContent=connected?"Online":"Offline"; $("#statStatus").className="stat-value status-value "+(connected?"online":"offline");
     $("#serverPageStatus").textContent=connected?"Online":"Offline"; $("#serverPageStatus").className="stat-value status-value "+(connected?"online":"offline");
   }
@@ -190,7 +237,7 @@
       if (error.name === "AbortError") return false;
       setConnected(false,"ER:LC offline"); $("#overviewServerName").textContent="ER:LC connection unavailable";
       $("#statPlayers").textContent="—"; $("#overviewPlayers").textContent="—"; $("#overviewCapacity").textContent="—";
-      $("#sideServerState").textContent=error.message.includes("Sign in")?"Sign in required":"Check server key";
+      if (dashboardMode === "erlc") $("#sideServerState").textContent=error.message.includes("Sign in")?"Sign in required":"Check server key";
       return false;
     }
   }
@@ -389,9 +436,12 @@
     finally{$("#confirmAction").disabled=false;$("#confirmAction").textContent="Confirm and send";}
   });
   $$("[data-page]").forEach(node=>node.addEventListener("click",()=>showPage(node.dataset.page)));
+  $$("[data-dashboard]").forEach(button => button.addEventListener("click", () => {
+    if (currentAccess && button.dataset.dashboard !== dashboardMode) showDashboard(button.dataset.dashboard);
+  }));
   $("#menuButton").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
   async function refresh(){const connected=await loadHealth();if(connected){const jobs=[loadServer()];if(currentAccess&&currentAccess.canModerate)jobs.push(loadBans());await Promise.all(jobs);toast("Server data refreshed.","success");}else toast("ER:LC API unavailable. No command was sent.","error");}
-  $("#refreshButton").addEventListener("click",refresh);
+  $("#refreshButton").addEventListener("click",()=>dashboardMode === "bot" ? loadDashboardAccess() : refresh());
   $$("[data-action='connect']").forEach(node=>node.addEventListener("click",async()=>{node.disabled=true;try{if(await loadHealth()){toast("ER:LC API connection is active.","success");await loadServer();}else toast("Could not connect. Check the private-server key.","error");}finally{node.disabled=false;}}));
   $$("[data-action='load-bans']").forEach(node=>node.addEventListener("click",loadBans));
   $("[data-action='check-ban']").addEventListener("click",()=>openPageForCommand("/server check"));
@@ -424,8 +474,11 @@
     if(!token){gateMessage("Complete the Cloudflare check before continuing.",true);return;}
     button.disabled=true;button.textContent="Starting secure sign-in…";gateMessage("Verifying the security check…");
     try{
-      const returnTo=window.location.origin+window.location.pathname;
-      const result=await request("/auth/discord/url","","POST",{return_to:returnTo,turnstile_token:token});
+      const returnTo=new URL(window.location.pathname, window.location.origin);
+      returnTo.searchParams.set("workspace", dashboardMode);
+      const result=await request("/auth/discord/url","","POST",{
+        return_to:returnTo.href,turnstile_token:token,policy_version:window.PM_POLICY.version,
+      });
       resetCaptcha("login");
       sessionStorage.setItem("pm_login_flow_started","1");
       window.location.assign(result.url);
@@ -465,10 +518,10 @@
         currentAccess.canModerate ? "Moderator" : "Read-only access";
       $("#userAvatar").textContent=(currentAccess.user.name||"PM").slice(0,2).toUpperCase();
       $("#staffAccessNav").hidden=!currentAccess.isOwner || currentAccess.usesJoinCodes===false;
-      $("#serverConnectionNav").hidden=!currentAccess.canManageSettings;
-      $("#ownerConnectButton").hidden=!currentAccess.canManageSettings;
       $("#rolesNav").hidden=!currentAccess.canManageSettings;
-      $("#botDashboardNav").hidden=!currentAccess.canManageSettings;
+      $("#openBotRoles").hidden=!currentAccess.canManageSettings;
+      $("#botSettings").hidden=!currentAccess.canManageSettings;
+      $("#botReadOnly").hidden=currentAccess.canManageSettings;
       $("#botWorkspace").textContent="Manage the bot in "+currentAccess.guildName+".";
       $("#openBotGuild").href="https://discord.com/channels/"+encodeURIComponent(activeGuildId);
       $("#shiftLogSettings").hidden=!currentAccess.canManageSettings;
@@ -477,11 +530,7 @@
       $("[data-action='ban']").hidden=!currentAccess.canSenior;
       $$("#page-moderation [data-action-type='ban'],#page-moderation [data-action-type='unban']").forEach(node=>node.closest("article").hidden=!currentAccess.canSenior);
       renderLibrary($("#commandSearch").value);
-      const wanted=location.hash.replace(/^#\/?/,"");
-      const route=wanted===""||wanted==="dashboard"||wanted==="join"?"overview":wanted;
-      showPage(route);
-      const activeId = activeGuildId;
-      loadHealth().then(connected=>{if(connected && activeGuildId===activeId){loadServer();if(currentAccess?.canModerate)loadBans();}});
+      showDashboard(dashboardMode, location.hash.slice(1));
     }catch(error){
       if (error.name === "AbortError") return;
       if (guildId && error.status !== 401) {
@@ -538,18 +587,15 @@
     });
   }
   async function initializeAccess(){
-    if(location.hash==="#bot") sessionStorage.setItem("pm_dashboard_section","bot");
     const fragment=new URLSearchParams(location.hash.replace(/^#/, ""));
     const returned=fragment.get("pm_session");
     const loginFlow=Boolean(returned&&sessionStorage.getItem("pm_login_flow_started")==="1");
     sessionStorage.removeItem("pm_login_flow_started");
     if(returned){
       sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);
-      const section=sessionStorage.getItem("pm_dashboard_section")==="bot" ? "#bot" : "";
-      history.replaceState(null,"",location.pathname+location.search+section);
+      history.replaceState(null,"",location.pathname+location.search);
     }
-    if(returned||sessionToken) sessionStorage.removeItem("pm_dashboard_section");
-    else sessionToken=sessionStorage.getItem("pm_discord_session")||"";
+    if (!returned) sessionToken=sessionStorage.getItem("pm_discord_session")||"";
     if(sessionToken&&!loginFlow){showEntryGate();return;}
     await loadDashboardAccess();
   }
@@ -608,9 +654,11 @@
     if(!key){status.textContent="Paste your ER:LC private-server API key first.";status.className="api-connect-status error";input.focus();return;}
     input.value="";button.disabled=true;button.textContent="Testing…";status.textContent="Checking the key with your ER:LC server…";status.className="api-connect-status";
     try{
-      const result=await callServer("connectErlcServer",sessionToken,key),server=result.server||{};
-      status.textContent="Connected to "+(server.name||"your ER:LC server")+". The key was saved securely.";status.className="api-connect-status success";
-      await loadHealth();toast("ER:LC API connected.","success");
+      await callServer("connectErlcServer",sessionToken,key);
+      currentAccess.erlcConfigured = true;
+      status.textContent="Connection saved.";status.className="api-connect-status success";
+      if (dashboardMode === "erlc") showDashboard("erlc", "overview");
+      toast("ER:LC API connected.","success");
     }catch(error){status.textContent=error.message||"Could not connect. Check the key and try again.";status.className="api-connect-status error";}
     finally{input.value="";button.disabled=false;button.textContent="Connect & test";}
   });

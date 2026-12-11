@@ -26,7 +26,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 
 function memoryDatabase() {
   const raw = new DatabaseSync(":memory:");
-  for (const migration of ["0001_initial.sql", "0002_guild_scopes.sql"]) {
+  for (const migration of ["0001_initial.sql", "0002_guild_scopes.sql", "0003_site_policy_acceptance.sql"]) {
     raw.exec(readFileSync(new URL("./migrations/" + migration, import.meta.url), "utf8"));
   }
   const prepare = sql => {
@@ -124,11 +124,11 @@ function fixture(t) {
     throw new Error("Unexpected Discord route in fixture.");
   };
 
-  function session(user, character, guildIds = [HOME, OTHER]) {
+  function session(user, character, guildIds = [HOME, OTHER], policyVersion = "2026-12-11") {
     const token = character.repeat(64);
-    const sql = "INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json) VALUES (?, ?, ?, ?, ?, ?)";
+    const sql = "INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json, policy_version) VALUES (?, ?, ?, ?, ?, ?, ?)";
     db.raw.prepare(sql).run(hash(token), user, "Test user", Date.now(), Date.now() + 60000,
-      JSON.stringify(guildIds.map(id => ({ id, name: "Server " + id }))));
+      JSON.stringify(guildIds.map(id => ({ id, name: "Server " + id }))), policyVersion);
     return token;
   }
 
@@ -170,6 +170,8 @@ test("dashboard keys, access and private log settings stay within the selected D
   db.raw.prepare("DELETE FROM private_settings WHERE key = ?").run("ERLC_SERVER_KEY:" + HOME);
 
   assert.equal((await web(owner, "/api/health" + home)).body.server.name, "Home ER:LC");
+  assert.equal((await web(owner, "/api/access" + home)).body.erlcConfigured, true);
+  assert.equal((await web(owner, "/api/access" + other)).body.erlcConfigured, false);
   const before = erlcCalls.length;
   assert.equal((await web(owner, "/api/health" + other)).status, 503);
   assert.equal(erlcCalls.length, before);
@@ -209,6 +211,16 @@ test("dashboard keys, access and private log settings stay within the selected D
   assert.equal((await bridge({ guild_id: OTHER, actor_id: OUTSIDER, action: "access" })).status, 404);
   assert.equal((await web(staff, "/api/settings" + home)).status, 403);
   assert.ok(discordCalls.every(call => call.method === "GET" && !call.path.includes("/messages")));
+});
+
+test("dashboard sign-in and sessions require acceptance of the current website policies", async t => {
+  const { session, web, discordCalls } = fixture(t);
+  const old = session(OWNER, "d", [HOME], null);
+  const missing = await web("", "/auth/discord/url", "POST", { return_to: origin + "/dashboard.html?workspace=erlc" });
+  assert.equal(missing.status, 403);
+  assert.match(missing.body.error, /accept the current website policies/i);
+  assert.equal((await web(old, "/api/access")).status, 401);
+  assert.equal(discordCalls.length, 0);
 });
 
 test("dashboard commands and signed bot commands use the same tenant checks without message logs", async t => {

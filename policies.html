@@ -12,20 +12,25 @@
   <script src="script.js" defer></script>
   <script src="cookie-notice.js" defer></script>
   <title>Policies — Potential Millionaires</title>
+  <link rel="stylesheet" href="site-navigation.css"><script src="policy-gate.js"></script>
 </head>
 <body class="legal-page">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner wrap">
-      <a class="brand" href="index.html" aria-label="Potential Millionaires home"><span class="brand-mark" aria-hidden="true">PM</span><span class="brand-name">Potential <b>Millionaires</b><small>INDEPENDENT GAME STUDIO</small></span></a>
-      <nav class="primary-nav" aria-label="Page navigation"><a href="index.html">Home</a><a href="dashboard.html">Discord Bot Dashboard</a><a href="support.html">Support</a></nav>
+  <header class="pm-site-header">
+    <div class="pm-nav-wrap">
+      <a class="pm-home" href="index.html" aria-label="Potential Millionaires home">PM</a>
+      <nav class="pm-nav" aria-label="Main navigation">
+        <a href="news.html">News</a>
+        <a href="dashboards.html">Dashboards</a>
+        <a href="policies.html" aria-current="page">Policies</a>
+        <a class="pm-login" href="dashboard.html?workspace=bot">Log in</a>
+      </nav>
     </div>
   </header>
   <main class="legal-main" id="main">
-    <p class="legal-kicker">Clear, easy to find</p>
     <h1 class="legal-title">Policies & guidelines</h1>
     <p class="legal-intro">Read the terms and policies that explain how Potential Millionaires’ website, Discord tools, and Discord Bot Dashboard work.</p>
-    <p class="legal-meta">Last updated: 10 December 2026</p>
+    <p class="legal-meta">Last updated: 11 December 2026</p>
     <article class="legal-content">
       <ul class="policy-directory" aria-label="Available policies">
         <li><a class="policy-card" href="terms.html"><strong>Terms of Service</strong><span>Rules for using our website, bot, community tools, and dashboard.</span><em aria-hidden="true">↗</em></a></li>
@@ -34,8 +39,14 @@
         <li><a class="policy-card" href="acceptable-use.html"><strong>Acceptable Use Policy</strong><span>How to use our tools safely and with proper authorization.</span><em aria-hidden="true">↗</em></a></li>
         <li><a class="policy-card" href="community-guidelines.html"><strong>Community Guidelines</strong><span>Rules on community conduct, scams, fraud, and moderation.</span><em aria-hidden="true">↗</em></a></li>
       </ul>
-      <p class="legal-note">CommunityDesk plans to offer AI ticket replies through Pro at US$7 per month per Discord server. The plan is not available for purchase yet. <a href="plans.html">Compare CommunityDesk plans</a>.</p>
-      <div class="legal-note">Questions? Email <a href="mailto:potentialmillionairesofficial@gmail.com">potentialmillionairesofficial@gmail.com</a> or contact us through the <a data-config-link="discordInviteUrl" data-unavailable-label="Discord support server" href="index.html#community">Discord support server</a>.</div>
+      <form class="pm-policy-agreement" id="policy-acceptance" hidden>
+        <label><input type="checkbox" name="agreement" required> <span>I agree to the Terms of Service, Acceptable Use Policy, and Community Guidelines. I acknowledge the Privacy Policy and the browser storage notice.</span></label>
+        <button type="submit">Agree and continue</button>
+        <p id="policy-acceptance-status" role="status"></p>
+      </form>
+      <p class="legal-note" id="policy-accepted" hidden>Policies accepted on this browser. <a href="index.html">Continue to the site</a>.</p>
+      <p class="legal-note" data-pm-after-policy>CommunityDesk plans to offer AI ticket replies through Pro at US$7 per month per Discord server. The plan is not available for purchase yet. <a href="plans.html">Compare CommunityDesk plans</a>.</p>
+      <div class="legal-note">Questions? Email <a href="mailto:potentialmillionairesofficial@gmail.com">potentialmillionairesofficial@gmail.com</a>. <span data-pm-after-policy>You can also contact us through our <a data-config-link="discordInviteUrl" data-unavailable-label="Discord support server" href="index.html#community">Discord support server</a>.</span></div>
     </article>
   </main>
   <footer class="site-footer"><div class="wrap footer-bottom"><span>© <span id="current-year"></span> Potential Millionaires</span><nav class="footer-links" aria-label="Legal links"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="acceptable-use.html">Acceptable use</a><a href="community-guidelines.html">Community guidelines</a><a href="cookies.html">Cookies</a><a href="index.html">Home</a></nav></div></footer>

@@ -12,20 +12,26 @@
   <script src="script.js" defer></script>
   <script src="cookie-notice.js" defer></script>
   <title>Privacy Policy — Potential Millionaires</title>
+  <link rel="stylesheet" href="site-navigation.css"><script src="policy-gate.js"></script>
 </head>
 <body class="legal-page">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="header-inner wrap">
-      <a class="brand" href="index.html" aria-label="Potential Millionaires home"><span class="brand-mark" aria-hidden="true">PM</span><span class="brand-name">Potential <b>Millionaires</b><small>INDEPENDENT GAME STUDIO</small></span></a>
-      <nav class="primary-nav" aria-label="Page navigation"><a href="index.html">Home</a><a href="policies.html">All policies</a><a href="terms.html">Terms of Service</a><a data-config-link="discordInviteUrl" data-unavailable-label="Discord support" href="index.html#community">Discord support ↗</a></nav>
+  <header class="pm-site-header">
+    <div class="pm-nav-wrap">
+      <a class="pm-home" href="index.html" aria-label="Potential Millionaires home">PM</a>
+      <nav class="pm-nav" aria-label="Main navigation">
+        <a href="news.html">News</a>
+        <a href="dashboards.html">Dashboards</a>
+        <a href="policies.html">Policies</a>
+        <a class="pm-login" href="dashboard.html?workspace=bot">Log in</a>
+      </nav>
     </div>
   </header>
   <main class="legal-main" id="main">
     <p class="legal-kicker">Your information</p>
     <h1 class="legal-title">Privacy Policy</h1>
     <p class="legal-intro">This notice explains what Potential Millionaires may process when you visit the website or use our Discord tools and Discord Bot Dashboard, why we use it, and how to contact us about your data.</p>
-    <p class="legal-meta">Last updated: 10 December 2026</p>
+    <p class="legal-meta">Last updated: 11 December 2026</p>
     <article class="legal-content">
       <h2>1. Who operates the services</h2>
       <p><strong>Data controller:</strong> Jeroen Buelens, operating the Potential Millionaires project.</p>
@@ -37,14 +43,15 @@
         <li><strong>Bot protection:</strong> when you open the Discord Bot Dashboard entry screen, sign in, or submit a moderator code, Cloudflare Turnstile processes client-side signals such as your IP address, TLS fingerprint, browser User-Agent, the widget site key, and the site origin to check for automated abuse. We receive a verification result, not a profile of those signals, and do not store the completed challenge token or those signals in our database. Cloudflare handles its own processing and retention under its <a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noopener noreferrer">Turnstile Privacy Addendum</a>.</li>
         <li><strong>Discord bot database:</strong> the bot stores server configuration and role permissions; Discord server, channel, role, and user IDs; ticket/case owner, claimant, room, priority, and status; private ticket notes and their author IDs and timestamps; closed-ticket cleanup outcomes and requester IDs; ticket AI settings; reported account IDs, evidence message references and staff moderation decisions; staff-application status, progress, and answers while an application is in progress; shift start/end times; leveling XP and timestamps; role rewards and self-role settings; and rate-limit or anti-spam counters. The current bot code writes these records to a local SQLite database file on the machine where the bot runs.</li>
         <li><strong>Tickets, applications, moderation, and audit records:</strong> ticket transcripts saved to a server archive can contain message dates, author names and Discord IDs, message IDs and text, embed text, attachment names, and attachment URLs. Report videos submitted with <code>/report-evidence</code> may be copied to the server’s configured private staff archive or log channel for authorized staff to review. Evidence submitted through the report and partnership ticket flows stays in Discord. Application answers and moderation or anti-raid reports may also be posted in channels configured by the server owner. ER:LC action logs may include the target Roblox user ID, action, reason, moderator name and Discord ID, and result. Discord channel records are controlled by that server’s settings and staff.</li>
-        <li><strong>Dashboard sign-in and access:</strong> Discord provides your user ID, display name, and server list during sign-in. We store the IDs and names of servers you have in common with the bot for your dashboard session and check your current Discord membership and roles when you request access. The OAuth access token is used briefly and is not retained. Cloudflare D1 stores a hash of the dashboard session token, OAuth state, and join codes. Pending or approved home-server moderator records include Discord ID, display name, and request or approval time.</li>
+        <li><strong>Dashboard sign-in and access:</strong> Discord provides your user ID, display name, and server list during sign-in. We store the IDs and names of servers you have in common with the bot for your dashboard session and check your current Discord membership and roles when you request access. The version of the website policies you accepted is stored with the sign-in and session record. The OAuth access token is used briefly and is not retained. Cloudflare D1 stores a hash of the dashboard session token, OAuth state, and join codes. Pending or approved home-server moderator records include Discord ID, display name, and request or approval time.</li>
+        <li><strong>Optional CommunityDesk updates:</strong> if you choose “Agree to update DMs,” the bot stores your Discord user ID and the time you agreed so it can send occasional release announcements. Use “Unsubscribe” on an update or open <code>/updates</code> to remove that subscription.</li>
         <li><strong>ER:LC connection and server data:</strong> the API key is encrypted and stored in Cloudflare D1 for the connected Discord server. The bot runs authorized requests through that connection without receiving the key. When requested, the tools retrieve server and player information or ban-list data from ER:LC. The dashboard does not store a player roster in D1.</li>
         <li><strong>Commands:</strong> the dashboard processes the target Roblox user ID, action, reason, and staff identity to run an authorized command. It keeps no activity history and sends no log messages to Discord. A server may enable private Discord logs for the bot's shift, command, and moderation activity in that server.</li>
         <li><strong>Optional Discord logs:</strong> when a server enables logging, chat edit and deletion records may include available message excerpts and Discord IDs, and moderation records may include action details and the actor's and target's Discord IDs, sent only to that server's configured private log channels.</li>
         <li><strong>CommunityDesk dashboard:</strong> the dashboard stores module switches and selected Discord role and channel IDs for each server in Cloudflare D1. These settings control the bot in that server. Ticket transcripts are managed in Discord.</li>
         <li><strong>Automatic AI support:</strong> the opener can enable this in a routine private support ticket. OpenAI may receive the new text the opener wrote and up to 12 recent messages from that same person after they enabled replies. The opener can turn automatic replies off and continue with staff support.</li>
         <li><strong>AI help by mention:</strong> mentioning the bot with a text question in an open ticket may send that question to OpenAI. Attachments and other participants’ messages are excluded. The bot checks current Discord permissions for ticket actions such as rename and claim.</li>
-        <li><strong>Staff AI help by direct mention:</strong> In the Potential Millionaires Discord server, verified staff can explicitly address the bot for help in a channel. When AI replies are enabled, OpenAI may receive the text of that request after the bot masks recognized credentials, contact details, links, and Discord mentions. Channel history, attachments, and messages from other people are excluded. Staff actions use Discord permission checks and confirmation where required.</li>
+        <li><strong>Staff AI help by direct mention:</strong> In the Potential Millionaires Discord server, verified staff can explicitly address the bot for help in a channel. When AI replies are enabled, OpenAI may receive that request or the text of a public message explicitly selected for a rewrite. The bot masks recognized credentials, contact details, links, and Discord mentions. Attachments and unrelated channel history are excluded. Staff actions use Discord permission checks and confirmation where required.</li>
         <li><strong>Planned Pro subscription:</strong> CommunityDesk does not collect subscription payment details today. Before Pro opens for purchase, this policy will explain what billing and subscription information is processed and who receives it.</li>
       </ul>
 
@@ -53,7 +60,7 @@
 
       <h2 id="cookies">4. Cookies and similar browser storage</h2>
       <p>Our current site code does not use advertising or analytics cookies. It does use browser local storage and session storage for the privacy-choice control and dashboard features. Cloudflare Turnstile is shown at Discord Bot Dashboard entry, sign-in, and moderator-code steps; its challenge may use browser storage needed to prevent abuse. Belgian privacy guidance treats local storage and similar technologies as cookie-like trackers for applicable rules, so we describe them in our <a href="cookies.html">Cookies and browser storage policy</a>.</p>
-      <p>The cookie-choice preference is kept in local storage for up to 180 days so we can remember your selection. The dashboard session token and temporary settings are kept in session storage. You can change your preference using “Cookie choices” in the footer or clear browser storage in your browser settings.</p>
+      <p>The cookie-choice preference is kept in local storage for up to 180 days so we can remember your selection. The browser also remembers the current website policy version you accepted. The dashboard session token and temporary settings are kept in session storage. You can change your preference using “Cookie choices” in the footer or clear browser storage in your browser settings.</p>
       <p>When you leave our site to sign in with Discord or use another provider, that provider may use its own cookies or similar technologies on its service. Those providers control their own storage and privacy choices.</p>
 
       <h2>5. Service providers and other recipients</h2>

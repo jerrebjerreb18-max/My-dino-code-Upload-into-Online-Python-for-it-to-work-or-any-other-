@@ -14,6 +14,7 @@ const BOT_MODULES = ["leveling", "raidProtection", "shifts", "ticketAI"];
 const ARCHIVE_PERMISSIONS = 1n << 14n | 1n << 15n | 1n << 16n;
 const BOT_BRIDGE_PATH = "/internal/discord/erlc";
 const SESSION_TTL = 6 * 60 * 60 * 1000;
+const SITE_POLICY_VERSION = "2026-12-11";
 const JOIN_CODE_TTL = 7 * 24 * 60 * 60 * 1000;
 const JOIN_CODE_LIMIT = 50;
 const encoder = new TextEncoder();
@@ -332,10 +333,13 @@ async function getSession(request, env) {
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   if (!/^[a-f0-9]{64}$/i.test(token)) throw new HttpError(401, "Sign in with Discord to continue.");
   const hash = await sha256Hex(token);
-  const row = await env.DB.prepare("SELECT user_id, username, expires_at, guilds_json FROM dashboard_sessions WHERE token_hash = ?").bind(hash).first();
+  const row = await env.DB.prepare("SELECT user_id, username, expires_at, guilds_json, policy_version FROM dashboard_sessions WHERE token_hash = ?").bind(hash).first();
   if (!row || Number(row.expires_at) <= Date.now()) {
     if (row) await env.DB.prepare("DELETE FROM dashboard_sessions WHERE token_hash = ?").bind(hash).run();
     throw new HttpError(401, "Your dashboard session expired. Sign in with Discord again.");
+  }
+  if (row.policy_version !== SITE_POLICY_VERSION) {
+    throw new HttpError(401, "Accept the current website policies and sign in again.");
   }
   const persistedGuilds = parseJson(row.guilds_json, null);
   const guilds = Array.isArray(persistedGuilds) ? persistedGuilds : [];
@@ -402,19 +406,27 @@ function accessSummary(session) {
 
 
 async function createDiscordLoginUrl(request, env, body) {
+  if (body.policy_version !== SITE_POLICY_VERSION) {
+    throw new HttpError(403, "Review and accept the current website policies before signing in.");
+  }
   await requireDatabase(env);
   const clientId = String(env.DISCORD_OAUTH_CLIENT_ID || "1568360900648243281").trim();
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || "").trim();
   const apiOrigin = new URL(request.url).origin;
   if (!clientId || !clientSecret) throw new HttpError(503, "The owner must configure DISCORD_OAUTH_CLIENT_SECRET in the backend before Discord sign-in can work.");
-  const url = new URL(request.url);
   const returnTo = String(body.return_to || "");
   let target;
   try { target = new URL(returnTo); } catch { throw new HttpError(400, "The dashboard return URL is invalid."); }
-  if (!allowedOrigins(env).has(target.origin) || target.pathname !== "/dashboard.html" || target.search) throw new HttpError(400, "The dashboard return URL is not on the approved site list.");
+  const workspace = target.searchParams.get("workspace");
+  if (!allowedOrigins(env).has(target.origin) || target.pathname !== "/dashboard.html" || target.username
+      || target.password || target.hash || (target.search && (!["bot", "erlc"].includes(workspace)
+      || [...target.searchParams].length !== 1))) {
+    throw new HttpError(400, "The dashboard return URL is not on the approved site list.");
+  }
   await verifyTurnstile(env, body.turnstile_token, "dashboard_login");
   const state = randomHex(24);
-  await env.DB.prepare("INSERT INTO oauth_states (state_hash, return_to, expires_at, consumed_at) VALUES (?, ?, ?, NULL)").bind(await sha256Hex(state), target.origin + target.pathname, Date.now() + 10 * 60 * 1000).run();
+  await env.DB.prepare("INSERT INTO oauth_states (state_hash, return_to, expires_at, consumed_at, policy_version) VALUES (?, ?, ?, NULL, ?)")
+    .bind(await sha256Hex(state), target.href, Date.now() + 10 * 60 * 1000, SITE_POLICY_VERSION).run();
   const redirectUri = apiOrigin + "/auth/discord/callback";
   const authorize = new URL("https://discord.com/oauth2/authorize");
   authorize.searchParams.set("client_id", clientId);
@@ -433,8 +445,9 @@ async function discordOAuthCallback(request, env) {
   if (!/^[a-f0-9]{48}$/i.test(state) || !code) return html("Discord did not return a valid sign-in response.");
   await requireDatabase(env);
   const now = Date.now();
-  const stateRow = await env.DB.prepare("UPDATE oauth_states SET consumed_at = ? WHERE state_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING return_to").bind(now, await sha256Hex(state), now).first();
+  const stateRow = await env.DB.prepare("UPDATE oauth_states SET consumed_at = ? WHERE state_hash = ? AND consumed_at IS NULL AND expires_at > ? RETURNING return_to, policy_version").bind(now, await sha256Hex(state), now).first();
   if (!stateRow) return html("This Discord sign-in request expired or was already used. Start a new sign-in from the dashboard.");
+  if (stateRow.policy_version !== SITE_POLICY_VERSION) return html("Accept the current website policies and start a new Discord sign-in.", 403);
   const clientId = String(env.DISCORD_OAUTH_CLIENT_ID || "1568360900648243281").trim();
   const clientSecret = String(env.DISCORD_OAUTH_CLIENT_SECRET || "").trim();
   const apiOrigin = url.origin;
@@ -475,7 +488,7 @@ async function discordOAuthCallback(request, env) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM dashboard_sessions WHERE expires_at <= ?").bind(now),
     env.DB.prepare("DELETE FROM oauth_states WHERE expires_at <= ?").bind(now),
-    env.DB.prepare("INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json) VALUES (?, ?, ?, ?, ?, ?)").bind(await sha256Hex(sessionToken), userId, String(profile.global_name || profile.username || "Discord member").slice(0, 80), now, now + SESSION_TTL, JSON.stringify(guilds)),
+    env.DB.prepare("INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json, policy_version) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(await sha256Hex(sessionToken), userId, String(profile.global_name || profile.username || "Discord member").slice(0, 80), now, now + SESSION_TTL, JSON.stringify(guilds), stateRow.policy_version),
   ]);
   const target = new URL(String(stateRow.return_to));
   target.hash = "pm_session=" + encodeURIComponent(sessionToken) + "&panel=join";
@@ -809,7 +822,11 @@ async function handleApi(request, env, url) {
     return json({ ok: true });
   }
 
-  if (request.method === "GET" && url.pathname === "/api/access") return json(accessSummary(await getSession(request, env)));
+  if (request.method === "GET" && url.pathname === "/api/access") {
+    const session = await getSession(request, env);
+    const erlcConfigured = session.canView && Boolean(await savedServerKey(env, session.guild.id));
+    return json({ ...accessSummary(session), erlcConfigured });
+  }
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/settings") return dashboardSettings(request, env);
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/bot/settings") return botSettings(request, env);
 

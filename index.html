@@ -16,32 +16,29 @@
   <link rel="stylesheet" href="cookie-notice.css">
   <script src="script.js" defer></script>
   <script src="cookie-notice.js" defer></script>
+  <link rel="stylesheet" href="site-navigation.css"><script src="policy-gate.js"></script>
 </head>
-<body class="studio-site">
+<body class="studio-site" data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="wrap header-row">
-      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">PM</span> Potential Millionaires</a>
-      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu"><span></span><span></span></button>
-      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
-        <a href="index.html#work">DrawCoaster</a>
-        <a href="support.html">Support</a>
-        <a href="staff.html">Staff teams</a>
-        <a href="dashboard.html">Discord Bot Dashboard</a>
+  <header class="pm-site-header">
+    <div class="pm-nav-wrap">
+      <a class="pm-home" href="index.html" aria-label="Potential Millionaires home">PM</a>
+      <nav class="pm-nav" aria-label="Main navigation">
         <a href="news.html">News</a>
+        <a href="dashboards.html">Dashboards</a>
         <a href="policies.html">Policies</a>
+        <a class="pm-login" href="dashboard.html?workspace=bot">Log in</a>
       </nav>
-      <a class="button button-discord" data-config-link="discordInviteUrl" data-unavailable-label="Discord invite" href="https://discord.gg/gS5AQm9hzQ">Join Discord</a>
     </div>
   </header>
 
   <main class="wrap" id="main">
-    <section class="hero" aria-labelledby="hero-title">
+    <section class="hero" id="work" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow">Roblox coaster builder</p>
         <h1 id="hero-title">DrawCoaster</h1>
         <p>Draw the track, add lifts and boosts, and hop in the cart to see how it rides.</p>
-        <a class="button button-primary" href="https://www.roblox.com/games/93604002425617">Play on Roblox</a>
+        <a class="button button-primary" href="https://www.roblox.com/games/93604002425617">Play on Roblox</a><a class="button button-outline" href="drawcoaster.html">How to play</a>
       </div>
       <figure class="hero-image">
         <img src="assets/drawcoaster-ride.webp" alt="A yellow coaster cart rounding a bend on a pink track in DrawCoaster." width="960" height="450" fetchpriority="high">
@@ -49,52 +46,13 @@
       </figure>
     </section>
 
-    <section class="section gameplay" id="work" aria-labelledby="gameplay-title">
-      <div class="section-heading">
-        <h2 id="gameplay-title">Build your track</h2>
-        <p>Start with a drawing. Take it for a test ride.</p>
-      </div>
-      <div class="gallery">
-        <figure>
-          <img src="assets/drawcoaster-builder.webp" alt="Blue track editor with Normal, Chain, and Boost tools." width="960" height="450" loading="lazy">
-          <figcaption><h3>Sketch the route</h3><p>Draw each section and choose where to add lifts or boosts.</p></figcaption>
-        </figure>
-        <figure>
-          <img src="assets/drawcoaster-obstacles.webp" alt="A cart approaching a glowing obstacle on the track." width="960" height="450" loading="lazy">
-          <figcaption><h3>Test the obstacles</h3><p>Try different obstacles in Sandbox and see how your cart handles them.</p></figcaption>
-        </figure>
-        <figure>
-          <img src="assets/drawcoaster-station.webp" alt="A yellow coaster cart pulling into a station." width="960" height="450" loading="lazy">
-          <figcaption><h3>Finish the ride</h3><p>Connect stations to complete a route you can ride again.</p></figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="section tools" id="studio" aria-labelledby="tools-title">
-      <div>
-        <h2 id="tools-title">Potential Millionaire Bot</h2>
-        <p>Open private tickets, submit reports, and apply for staff in Discord.</p>
-        <a class="button button-outline" data-config-link="botInviteUrl" data-unavailable-label="Bot invite" href="#community">Add the bot to Discord</a>
-      </div>
-      <div class="tools-links">
-        <a href="support.html"><strong>Discord support</strong><span>Find commands, get help, and send reports privately</span></a>
-        <a href="dashboard.html"><strong>Discord Bot Dashboard</strong><span>Manage CommunityDesk and your ER:LC connection</span></a>
-        <a href="plans.html"><strong>CommunityDesk plans</strong><span>Compare Free and Pro for your Discord server</span></a>
-        <a href="staff.html"><strong>Staff teams</strong><span>Find a role and learn how to apply</span></a>
-      </div>
-    </section>
-
-    <section class="community" id="community" aria-labelledby="community-title">
-      <div><h2 id="community-title">Find us on Discord</h2><p>Share your track, get game updates, or ask for help.</p></div>
-      <a class="button button-dark" data-config-link="discordInviteUrl" data-unavailable-label="Discord invite" href="https://discord.gg/gS5AQm9hzQ">Join Discord</a>
-    </section>
   </main>
 
   <footer class="site-footer">
     <div class="wrap footer-row">
       <span>© <span id="current-year"></span> Potential Millionaires</span>
       <nav aria-label="Footer navigation">
-        <a href="plans.html">Plans</a>
+        <a id="community" data-config-link="discordInviteUrl" href="support.html">Discord</a><a id="studio" href="support.html">Support</a><a href="staff.html">Staff teams</a><a href="plans.html">Plans</a>
         <a href="news.html">News</a>
         <a href="policies.html">Policies</a>
         <a href="privacy.html">Privacy</a>

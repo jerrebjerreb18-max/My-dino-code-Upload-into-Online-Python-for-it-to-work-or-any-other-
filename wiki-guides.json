@@ -330,15 +330,15 @@
         },
         {
           "title": "What is the rarest planet?",
-          "body": "Saturn is the rarest of the original planets. In the next update, all 19 Mythical planets in Voyages tie at 0.005% each, including Kepler-452 b and Eos f. The rarest collectible overall is the Relativistic Black Hole at 0.0006%."
+          "body": "Saturn is the rarest of the original planets. In the next update, all 19 Mythical planets in Voyages tie at 0.28% each. The rarest collectible overall is the Relativistic Black Hole at 0.25%."
         },
         {
           "title": "What is the most common planet?",
-          "body": "Mercury is the most common planet. In the next update its base chance is 18%. The Moon is the most common result overall at 36.162%."
+          "body": "Mercury is the most common planet. In the next update its base chance is 13%. The Moon is the most common result overall at 20.931%."
         },
         {
           "title": "Original Planet Roll chances",
-          "body": "The free machine unlocks at Rebirth 3. These are the original 11 collectibles. See the planet index for all 112 possible results in the next update. Field eggs use separate chances.",
+          "body": "The free machine unlocks at Rebirth 3. In the next update, every possible result has at least a 0.25% chance, even with Luck. These are the original 11 collectibles. Field eggs use separate chances.",
           "collection": "originals"
         }
       ]
@@ -536,7 +536,7 @@
         },
         {
           "title": "Cosmic chances",
-          "body": "All 51 Cosmics join the free Planet Roll in the next update. You can still claim a ready reward in Planets → Cosmic. Getting a Cosmic from the machine leaves its guaranteed claim available.",
+          "body": "All 51 Cosmics join the free Planet Roll in the next update. Together they have a 13.209% base chance. You can still claim a ready reward in Planets → Cosmic. Getting a Cosmic from the machine leaves its guaranteed claim available.",
           "collection": [
             "Beacon Pulsar",
             "Solar Quasar",

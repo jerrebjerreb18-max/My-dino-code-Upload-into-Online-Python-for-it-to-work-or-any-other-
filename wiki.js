@@ -75,7 +75,7 @@
   const slug = s => normalize(s).replaceAll(" ","-");
   const planets = [];
   const catalogFilters = { q:"", family:"", tier:"", order:"collection" };
-  const planetGuide = {id:"index", title:"Planet index", category:"Collection", summary:"The next update adds 50 Voyage planets and 51 Cosmics to the free Planet Roll. Percentages show base chances before Luck. Aurelia Prime stays exclusive to the group."};
+  const planetGuide = {id:"index", title:"Planet index", category:"Collection", summary:"All 112 results on the free Planet Roll have at least a 0.25% chance in the next update. The list shows base chances before Luck. Aurelia Prime stays exclusive to the group."};
 
   function register(item, extra) {
     routes.set(item.route, item);
@@ -465,7 +465,7 @@
     return r.json();
   }
   async function init() {
-    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=roll-112"),fetchJSON("wiki-planets.json?v=roll-112")]);
+    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=roll-floor-025"),fetchJSON("wiki-planets.json?v=roll-floor-025")]);
     loadTopics(guides,worlds);
     go(false);
     window.addEventListener("hashchange",()=>{ if (location.hash!=="#main") go(); });

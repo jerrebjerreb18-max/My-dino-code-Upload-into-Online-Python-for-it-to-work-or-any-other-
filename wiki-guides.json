@@ -1,6 +1,27 @@
 {
   "draw": [
     {
+      "id": "about",
+      "title": "What is DrawCoaster?",
+      "summary": "DrawCoaster is a Roblox game where you sketch a roller coaster from the side, then ride it in 3D.",
+      "category": "Getting started",
+      "sections": [
+        {
+          "title": "How does my drawing become a ride?",
+          "body": "Each line you draw becomes a section of track. Choose where the cart climbs on a chain lift, where it drops and where it gets a boost. Press Ride! to see the drop from the front seat. If the cart stalls on the next hill, choose Exit, lower the hill and try again."
+        },
+        {
+          "title": "What’s the goal?",
+          "body": "In Sandbox, you decide what to build. Try drawing your first loop. In Realistic, see if the speed from one big drop can carry you through it. For a route with a destination, pick Station Run and get a passenger to the last stop without hitting the obstacles."
+        },
+        {
+          "title": "Can I share my track with friends?",
+          "body": "DrawCoaster retired six-letter track codes and in-game photo sharing. You can still compare your Thrill Score with other players on the weekly board."
+        }
+      ],
+      "tip": "Start with Play and follow the glowing letters. The next guide walks you through your first two sections of track."
+    },
+    {
       "id": "first-ride",
       "title": "Build your first coaster",
       "summary": "Draw two connected sections, ride the lift and choose your next mode.",
@@ -157,7 +178,7 @@
     {
       "id": "ride-controls",
       "title": "Ride controls and cameras",
-      "summary": "Duck under beams, switch viewpoints and capture the best moment of a run.",
+      "summary": "Duck under beams, switch viewpoints and race your best run.",
       "category": "Riding",
       "sections": [
         {
@@ -187,50 +208,11 @@
           "body": "Use Cam or press V to switch between POV and Chase. POV puts you in the cart. Chase shows how the cart moves over each hill. Choose Front Cam or press F to see the rider’s reactions."
         },
         {
-          "title": "Keep a highlight",
-          "body": "Open Photo to try frames and filters. After a ride, Replay shows a highlight in slow motion. For a comparison run, ride the same track again to see your best run as a ghost cart."
+          "title": "Replay a highlight or race your ghost",
+          "body": "After a ride, Replay shows a highlight in slow motion. Ride the same track again to see your best run as a ghost cart."
         }
       ],
       "tip": "Your ghost lasts for the current session on that track. Leaving and rejoining clears it."
-    },
-    {
-      "id": "share-codes",
-      "title": "Share a coaster with a code",
-      "summary": "Give a friend a six-letter track code or load a route someone sent you.",
-      "category": "Building",
-      "sections": [
-        {
-          "title": "Share your route",
-          "body": "Finish the track you want to share and ride it once to check the connections. Use the sharing option to name the track and create a six-letter code. Copy the letters exactly for your friend."
-        },
-        {
-          "title": "Load a friend’s track",
-          "body": "Open More on the main menu and choose Codes. Enter all six letters and load the route. Open the drawing view to inspect the track before you ride."
-        },
-        {
-          "title": "If a code fails",
-          "body": "Check the spelling first. A creator can remove their own codes. If you are making a code, check these limits.",
-          "rows": [
-            [
-              "Track name",
-              "Up to 24 characters"
-            ],
-            [
-              "Track size",
-              "Up to 40 sections and 3,000 points"
-            ],
-            [
-              "Codes per player",
-              "Up to 10"
-            ],
-            [
-              "Between creations",
-              "Wait 20 seconds before creating another code."
-            ]
-          ]
-        }
-      ],
-      "tip": "If a route has too many sections, redraw several adjoining Normal sections as one continuous stroke."
     },
     {
       "id": "daily-challenges",
@@ -334,6 +316,49 @@
         }
       ],
       "tip": "Watch the New pods timer. Get across the starting line before the reset, even if you still have a few steps to go to your station."
+    },
+    {
+      "id": "planet-facts",
+      "title": "Biggest, rarest and most common planets",
+      "summary": "Saturn is the biggest of the original planets with its rings included. The Sun, a star, is the largest collectible overall.",
+      "category": "Planet FAQ",
+      "keywords": "what is the biggest largest smallest rarest commonest most common planet chances percentages odds kg weight heaviest",
+      "sections": [
+        {
+          "title": "How big is my planet?",
+          "body": "Two copies of the same planet can look different. Heavier ones grow larger. Open Planets → Bag and sort by Biggest to compare their full width, including rings and flares. Use Most kg to find the heaviest."
+        },
+        {
+          "title": "What is the rarest planet?",
+          "body": "Saturn is the rarest planet on the free Planet Roll. If you include every collectible on the machine, the Mythical Sun is the rarest result."
+        },
+        {
+          "title": "What is the most common planet?",
+          "body": "Mercury is the most common planet on the machine. The Moon appears even more often because you get it whenever none of the other results come up."
+        },
+        {
+          "title": "Planet Roll chances",
+          "body": "These percentages show the final chance of each result with no extra Luck. The machine checks rarer results first. Field eggs use different chances that depend on the sector and the egg.",
+          "collection": "originals"
+        }
+      ]
+    },
+    {
+      "id": "codes",
+      "title": "Current codes",
+      "summary": "0 active codes for Hatch a Planet! as of 15 December 2026.",
+      "category": "Rewards",
+      "keywords": "what are the current codes active working valid redeem promo gift latest new rewards today",
+      "sections": [
+        {
+          "title": "Where do I enter a code?",
+          "body": "When a code comes out, open Settings and find the Enter reward code field beside Redeem.",
+          "steps": [
+            "Paste the code into the field.",
+            "Press Redeem. The message above the field tells you whether it worked."
+          ]
+        }
+      ]
     },
     {
       "id": "sectors",
@@ -495,63 +520,30 @@
     {
       "id": "voyages",
       "title": "Voyages and Cosmic rewards",
-      "summary": "Claim Kepler planets, pulsars, quasars and black holes as your hatch count grows.",
+      "summary": "Find Kepler planets, pulsars, quasars and black holes in your collection.",
       "category": "Collection",
       "sections": [
         {
-          "title": "Claim a planet in Voyages",
-          "body": "Hatch pods to unlock milestones during a run. Open Planets, choose Voyages, then select Kepler to see these five core planets. Select a ready planet and press Claim planet. Leave one free space in your bag.",
-          "rows": [
-            [
-              "3 hatches",
-              "Kepler-10 b"
-            ],
-            [
-              "10 hatches",
-              "Kepler-22 b"
-            ],
-            [
-              "20 hatches",
-              "Kepler-186 f"
-            ],
-            [
-              "35 hatches",
-              "Kepler-16 b"
-            ],
-            [
-              "55 hatches",
-              "Kepler-452 b"
-            ]
+          "title": "Kepler planets",
+          "body": "Open Planets → Voyages → Kepler. When a planet is ready, leave space in your bag and press Claim planet. You can also find Kepler planets in field eggs. The chance depends on the sector and the egg.",
+          "collection": [
+            "Kepler-10 b",
+            "Kepler-22 b",
+            "Kepler-186 f",
+            "Kepler-16 b",
+            "Kepler-452 b"
           ]
         },
         {
-          "title": "Find Cosmic milestones",
-          "body": "Open Cosmic in Planets and choose Pulsars, Quasars or Black holes. All 51 Cosmics use the same hatch count as your Voyages. Here are six milestones to look for.",
-          "rows": [
-            [
-              "70 hatches",
-              "Beacon Pulsar"
-            ],
-            [
-              "90 hatches",
-              "Solar Quasar"
-            ],
-            [
-              "115 hatches",
-              "Halo Black Hole"
-            ],
-            [
-              "145 hatches",
-              "Vela Pulsar"
-            ],
-            [
-              "180 hatches",
-              "Tidal Quasar"
-            ],
-            [
-              "220 hatches",
-              "Rift Black Hole"
-            ]
+          "title": "Cosmic chances",
+          "body": "All 51 Cosmics have a 0% egg drop chance. Open Planets → Cosmic and choose Pulsars, Quasars or Black holes. When a Cosmic is ready, you’re guaranteed to get the one you claim.",
+          "collection": [
+            "Beacon Pulsar",
+            "Solar Quasar",
+            "Halo Black Hole",
+            "Vela Pulsar",
+            "Tidal Quasar",
+            "Rift Black Hole"
           ]
         },
         {
@@ -559,7 +551,7 @@
           "body": "Where a Cosmic offers Original and Mythical, preview each form and select Use Mythical or Use original. Switching is free and keeps the same income. To watch a reveal again, select an eligible planet in your bag and tap Replay."
         }
       ],
-      "tip": "Each milestone can be claimed once per run. Claiming a planet leaves your hatch count intact. Rebirth resets the count and claims."
+      "tip": "You can claim each reward once per run. Rebirth resets your claims."
     },
     {
       "id": "rebirth",

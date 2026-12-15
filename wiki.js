@@ -51,15 +51,15 @@
   }
   const glyphs = {
     "first-ride":"track", "track-tools":"pen", "editor-controls":"sliders", "station-run":"flag",
-    "ride-controls":"play", "share-codes":"code", "daily-challenges":"trophy", troubleshooting:"tip",
+    "ride-controls":"play", about:"book", codes:"code", "planet-facts":"spark", "daily-challenges":"trophy", troubleshooting:"tip",
     "first-hatch":"pod", sectors:"map", station:"base", raids:"shield", "planet-bag":"bag",
     voyages:"spark", rebirth:"cycle", potions:"flask", settings:"sliders", index:"planet"
   };
   const games = {
     draw: { title:"DrawCoaster", id:"drawcoaster", theme:"draw", place:"93604002425617",
-      art:"assets/wiki-drawcoaster.webp", picks:["first-ride","track-tools","station-run"] },
+      art:"assets/wiki-drawcoaster.webp", picks:["about","first-ride","track-tools","station-run"] },
     hatch: { title:"Hatch a Planet!", id:"hatch-a-planet", theme:"hatch", place:"93780774246658",
-      art:"assets/wiki-hatch.webp", picks:["first-hatch","index","rebirth"] }
+      art:"assets/wiki-hatch.webp", picks:["planet-facts","codes","index","first-hatch"] }
   };
   const allGames = Object.values(games);
   const routes = new Map();
@@ -74,8 +74,8 @@
   const normalize = s => s.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const slug = s => normalize(s).replaceAll(" ","-");
   const planets = [];
-  const catalogFilters = { q:"", family:"", tier:"", order:"milestones" };
-  const planetGuide = {id:"index", title:"Planet index", category:"Collection", summary:"Find every planet and Cosmic by family, rarity and hatch milestone."};
+  const catalogFilters = { q:"", family:"", tier:"", order:"collection" };
+  const planetGuide = {id:"index", title:"Planet index", category:"Collection", summary:"Search by family or rarity. Percentages show the chance on the free Planet Roll without extra Luck. A 0% result comes from another source. Open its entry to see where to find it."};
 
   function register(item, extra) {
     routes.set(item.route, item);
@@ -86,20 +86,21 @@
       game.route = game.id;
       game.guides = guides[game.theme];
       game.count = game.guides.length;
-      if (game === games.hatch) game.guides.splice(1, 0, planetGuide);
+      if (game === games.hatch) game.guides.splice(3, 0, planetGuide);
       register(game, "game guides");
       for (const a of game.guides) {
         a.game = game;
         a.route = game.theme + "-" + a.id;
-        register(a, [game.title, a.category, a.summary].join(" "));
+        register(a, [game.title, a.category, a.summary, a.keywords].join(" "));
       }
     }
+    routes.set("draw-share-codes", routes.get("draw-about"));
     for (const p of worlds) {
       p.route = "planet-" + slug(p.name);
       p.title = p.name;
       p.game = games.hatch;
       planets.push(p);
-      register(p, [p.tier, p.family, p.family.replaceAll(" ",""), p.goal, p.note].join(" "));
+      register(p, [p.tier, p.family, p.family.replaceAll(" ",""), sourceOf(p), rollChance(p), p.note].join(" "));
     }
   }
 
@@ -222,14 +223,25 @@
         for (const step of part.steps) list.append(el("li","",step));
         section.append(list);
       }
+      if (part.collection) {
+        const group = part.collection === "originals" ? planets.filter(p => p.family === "Originals")
+          : part.collection.map(name => routes.get("planet-" + slug(name)));
+        const table = el("div", "chance-list");
+        const labels = el("div", "chance-head");
+        labels.append(el("span","","Collectible"), el("span","", "Planet Roll chance"));
+        table.append(labels);
+        for (const p of group) {
+          const row = link("#"+p.route,"chance-row");
+          row.append(planetIcon(p),el("span","topic-txt",p.name),el("strong","",rollChance(p)),icon("next"));
+          table.append(row);
+        }
+        section.append(table);
+      }
       if (part.rows) {
         const pairs = el("dl","pairs");
         for (const [label,body] of part.rows) {
           const row = el("div");
-          const def = el("dd");
-          const target = a.id==="voyages" && planets.find(p => p.name===body);
-          def.append(target ? link("#"+target.route,"inline",body) : body);
-          row.append(el("dt","",label),def);
+          row.append(el("dt","",label),el("dd","",body));
           pairs.append(row);
         }
         section.append(pairs);
@@ -260,46 +272,48 @@
     badge.setAttribute("aria-hidden","true");
     return badge;
   }
-  function milestone(p) {
-    if (p.goal) return p.goal + (p.goal===1 ? " hatch" : " hatches");
+  function rollChance(p) {
+    return (p.rollPercent ?? 0) + "%";
+  }
+  function sourceOf(p) {
+    if (p.family==="Originals") return "Planet Roll";
     if (p.family==="Community") return "Group reward";
-    return p.name==="Sun" ? "Sun Forge" : "Base collection";
+    return p.tier==="Cosmic" ? "Cosmic" : "Voyages";
   }
   function planetPage(p, article) {
     article.append(heading(p, p.tier+" · "+p.family));
     const box = el("div", "specimen");
     const stats = el("div");
-    stats.append(el("strong","",milestone(p)),el("p","",p.note));
+    stats.append(el("strong","",rollChance(p)+" on Planet Roll without extra Luck"),el("p","",p.note));
     box.append(planetIcon(p),stats);
     article.append(box);
     const section = el("section","part");
-    if (p.goal) {
-      const tab = p.tier==="Cosmic" ? "Cosmic" : "Voyages";
-      const family = p.family;
-      section.append(el("h2","","Claim "+p.name),
-        el("p","","Reach "+milestone(p)+" in one run. Open Planets, choose "+tab+" and select "+family+". With room in your bag, select "+p.name+" and claim it. Your hatch count stays the same until rebirth."),
-        link("#hatch-voyages","inline","How Voyage and Cosmic milestones work"));
+    const source=sourceOf(p);
+    if (source==="Cosmic" || source==="Voyages") {
+      section.append(el("h2","","Where to find "+p.name),
+        el("p","","Open Planets → "+source+" → "+p.family+". When "+p.name+" is ready, make room in your bag and select it to claim it."),
+        link("#hatch-voyages","inline","Voyages and Cosmic rewards"));
+      if (source==="Voyages") section.append(el("p","blurb","Field eggs can also contain this planet. The chance varies by sector and egg."));
     } else if (p.family==="Community") {
       section.append(el("h2","","Group reward"),el("p","","Join the Potential Millionaires community and return to the game to claim your reward."),
         link("https://www.roblox.com/communities/304226960/Potential-Millionaires","inline","View the group on Roblox"));
     } else {
       section.append(el("h2","","Core discoveries"),el("p","",p.name+" counts toward Rebirth 2. Open Rebirth, then Dictionary to check whether you’ve already discovered it. Collecting another copy leaves the discovery count unchanged."),
-        link("#hatch-rebirth","inline","Check the rebirth requirements"));
+        link("#hatch-planet-facts","inline","Compare Planet Roll chances"));
     }
     const back = link("#"+planetGuide.route,"back-index","Back to planet index");
     back.prepend(icon("prev"));
     const related = el("div","universe");
     const peers = planets.filter(w => p.family===w.family && w!==p);
-    peers.sort((x,y) => Math.abs(x.goal-p.goal)-Math.abs(y.goal-p.goal));
     for (const w of peers.slice(0,4)) related.append(worldRow(w));
     article.append(section,back);
-    if (peers.length) article.append(el("h2","related","More in "+p.family), related);
+    if (peers.length) article.append(el("h2","related","More in "+p.family), el("p","blurb","Chances shown for Planet Roll without extra Luck."), related);
   }
   function worldRow(p) {
     const a=link("#"+p.route,"world");
     const names=el("span","topic-txt",p.name);
     names.append(el("span","blurb",p.family+" · "+p.tier));
-    a.append(planetIcon(p),names,el("span","goal",milestone(p)),icon("next"));
+    a.append(planetIcon(p),names,el("span","chance",rollChance(p)),icon("next"));
     return a;
   }
   function catalog() {
@@ -336,7 +350,8 @@
     count.setAttribute("role","status");
     const sort=el("select");
     sort.setAttribute("aria-label","Sort collectibles");
-    sort.add(new Option("Hatch milestones","milestones"));
+    sort.add(new Option("Collection order","collection"));
+    sort.add(new Option("Highest chance","chance"));
     sort.add(new Option("Name A–Z","name"));
     sort.value=catalogFilters.order;
     sort.onchange=()=>{catalogFilters.order=sort.value; update();};
@@ -346,6 +361,7 @@
       const f=catalogFilters;
       const matching=planets.filter(p=>(!f.family||p.family===f.family) && (!f.tier||p.tier===f.tier)
         && includes(p.name+" "+p.family+" "+p.tier, f.q));
+      if (f.order==="chance") matching.sort((a,b)=>(b.rollPercent||0)-(a.rollPercent||0));
       if (f.order==="name") matching.sort((a,b)=>a.name.localeCompare(b.name));
       count.textContent=matching.length+" of "+planets.length+" collectibles";
       list.replaceChildren(...matching.map(worldRow));
@@ -353,7 +369,6 @@
     }
     update();
     const header=heading(planetGuide,"Hatch a Planet!");
-    header.querySelector(".summary").textContent="Hatch counts are milestones for this run. Open any entry for its collection details.";
     panel.append(header,controls,tally,list);
     content.append(panel);
   }
@@ -391,7 +406,7 @@
     for (const {item} of hits) {
       const a=link("#"+item.route,"hit "+(item.game || item).theme);
       const label=el("div","topic-txt",item.title);
-      const type=item.family ? item.tier+" · "+milestone(item) : item.category || "All guides";
+      const type=item.family ? item.tier+" · "+rollChance(item)+" on Planet Roll" : item.category || "All guides";
       label.append(el("span","blurb",(item.game ? item.game.title+"  /  " : "")+type));
       a.append(item.family ? planetIcon(item) : icon(glyphs[item.id]),label,icon("next"));
       results.append(a);
@@ -445,7 +460,7 @@
     return r.json();
   }
   async function init() {
-    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json"),fetchJSON("wiki-planets.json")]);
+    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=planet-facts"),fetchJSON("wiki-planets.json?v=planet-facts")]);
     loadTopics(guides,worlds);
     go(false);
     window.addEventListener("hashchange",()=>{ if (location.hash!=="#main") go(); });

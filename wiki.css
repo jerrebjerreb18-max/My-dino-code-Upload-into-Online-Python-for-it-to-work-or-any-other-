@@ -186,6 +186,25 @@ body.studio-site.wiki-page {
 .ends a,.back-index {color:var(--body);gap:10px;font-weight:650;font-size:15px;min-height:44px}
 .ends a:last-child {text-align:right}
 
+/* Collectible chances */
+.chance-list {background:var(--surface);border:1px solid var(--rule);border-radius:14px;margin-top:18px}
+.chance-head,.chance-row {display:flex;align-items:center;gap:12px;padding:13px clamp(10px,2vw,20px)}
+.chance-head {justify-content:space-between;font-size:13px;font-weight:650;color:var(--body)}
+.chance-head span:last-child {margin-right:28px;text-align:right}
+.chance-row {border-top:1px solid var(--rule);font-weight:600;line-height:1.35}
+.chance-row .orb {width:24px;height:24px}
+.chance-row .icon {width:16px;height:16px;color:var(--quiet)}
+.chance-row:hover,.chance-row strong {color:var(--accent)}
+.chance-row strong,.chance {font-variant-numeric:tabular-nums}
+.chance-row strong {font-weight:650}
+@media (max-width:480px) {
+  .chance-row,.chance-head {gap:8px;font-size:14px}
+  .chance-head {font-size:12px}
+  .chance-head span:last-child {margin-right:0}
+  .chance-row .icon {display:none}
+  .chance-row .orb {width:19px;height:19px}
+}
+
 /* Search and collectible index */
 #matches {max-width:810px;margin:0 auto}
 .result-count {overflow-wrap:anywhere;padding-bottom:15px}
@@ -200,7 +219,7 @@ body.studio-site.wiki-page {
 .tally {font-size:14px;color:var(--quiet);margin-bottom:13px}
 .tally select {background:var(--night);min-height:40px;padding:4px 8px;border-color:transparent}
 .world {padding:14px 18px;font-size:16px}
-.goal {font-size:13px;color:var(--quiet);font-weight:550}
+.chance {font-size:13px;color:var(--quiet);font-weight:550}
 .orb {
   position:relative;display:block;width:35px;height:35px;flex:none;margin:0 4px;
   color:var(--orb);background:linear-gradient(155deg,#fff8,transparent 28%,#08153999 70%,#060822e0),var(--orb);
@@ -270,7 +289,7 @@ body.studio-site.wiki-page {
   .specimen .orb {width:38px;height:38px}
   .world {flex-wrap:wrap}
   .world .topic-txt {flex-basis:40%}
-  .goal {max-width:26%;text-align:right}
+  .chance {max-width:26%;text-align:right}
   .ends a {font-size:14px}
   .directory-top {margin-top:25px}
 }
@@ -283,7 +302,7 @@ body.studio-site.wiki-page {
   .filters .clear {grid-column:1/-1;min-height:36px;font-size:14px}
   .world .icon:last-child {display:none}
   .world {font-size:14px}
-  .world .goal,.world .blurb {font-size:12px}
+  .world .chance,.world .blurb {font-size:12px}
 }
 @media (prefers-reduced-motion: reduce) {
   .wiki-main * {transition:none!important}

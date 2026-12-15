@@ -1,0 +1,160 @@
+@font-face {
+  font-family: "Lilita One";
+  src: url("assets/lilita-one.ttf") format("truetype");
+  font-display: swap;
+}
+
+.coaster-home > .hap {
+  --space: #0a0c1e;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  justify-content: center;
+  min-height: calc(100svh - var(--pm-header-size));
+  background: var(--space);
+  color: #fff;
+  overflow: clip;
+  border-bottom: 1px solid var(--pm-line);
+}
+.hap-film {
+  position: absolute;
+  inset: 0 0 0 13%;
+  display: grid;
+  background: var(--space) url("assets/hatch-a-planet.webp") center / cover no-repeat;
+}
+.hap-film video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hap-film::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--space), rgba(10,12,30,.87) 12%, rgba(10,12,30,.54) 31%, transparent 57%),
+    linear-gradient(0deg, rgba(6,7,23,.57), transparent 25%, transparent 86%, rgba(9,8,25,.19));
+  pointer-events: none;
+}
+.hap-controls {
+  position: absolute;
+  z-index: 3;
+  right: var(--pm-gutter);
+  bottom: clamp(1.25rem, 3.25vw, 3.25rem);
+  display: flex;
+  gap: .6rem;
+}
+.hap-control {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #ffffff80;
+  color: #fff;
+  background: #0a0c1ecc;
+  cursor: pointer;
+}
+.hap-control:hover { color: var(--space); background: var(--pm-lime); }
+.hap-control svg { width: 21px; height: 21px; fill: currentColor; }
+.hap-control:not(.playing) .hap-pause, .hap-control.playing .hap-play { display: none; }
+.hap-film:fullscreen { inset: 0; width: 100%; height: 100%; background: black; }
+.hap-film:fullscreen::after { display: none; }
+.hap-film:fullscreen video { object-fit: contain; }
+.hap-copy {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+  padding: clamp(3rem, 7vh, 7rem) 0 clamp(3.2rem, 7vh, 7rem) clamp(2.5rem, 6vw, 9rem);
+}
+.hap-kicker, .hap-until {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font: 750 clamp(.75rem, .84vw, .95rem)/1.4 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.hap-kicker { color: #edf2ff; }
+.hap-kicker svg { color: var(--pm-lime); }
+.hap-kicker span { width: 1.65rem; height: 1px; background: #bbb9ddab; }
+.hap h1 {
+  margin: clamp(1.3rem, 3.5vh, 2.4rem) 0;
+  width: max-content;
+  font: 400 clamp(5.1rem, min(8.7vw, 14vh), 12.5rem)/.87 "Lilita One", Impact, sans-serif;
+  letter-spacing: -.025em;
+  text-transform: uppercase;
+  text-shadow: 0 .053em 0 #453575, 0 .11em .22em #080825a1;
+  transform-origin: left center;
+  transform: rotate(-3deg);
+}
+.hap h1 span {
+  position: relative;
+  display: block;
+  color: var(--pm-lime);
+  text-shadow: 0 .05em 0 #47874a, 0 .11em .24em #080825a1;
+}
+.hap-star { width: .56em; position: absolute; right: -.49em; top: -.59em; }
+.hap-intro {
+  max-width: 23em;
+  font-size: clamp(1.04rem, 1.3vw, 1.42rem);
+  font-weight: 500;
+  line-height: 1.45;
+  text-shadow: 0 2px 6px #05061d;
+  text-wrap: pretty;
+}
+.hap-countdown { margin-top: clamp(1.4rem, 4vh, 2.6rem); }
+.hap-until { color: #cccbf2; font-size: .73rem; letter-spacing: .17em; }
+.hap-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 1.15em;
+  color: #d3d8f6;
+  font-size: clamp(.85rem, 1vw, 1.15rem);
+  font-weight: 600;
+  line-height: 1;
+  margin-top: .45rem;
+}
+.hap-clock strong {
+  display: inline-block;
+  color: white;
+  font: 600 clamp(2.2rem, 3vw, 3.8rem)/1 Oswald, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+.hap-clock span:last-child strong { color: var(--pm-lime); }
+.hap-links { margin-top: clamp(1.6rem, 4vh, 3rem); display: flex; align-items: center; gap: clamp(1.2rem, 2.25vw, 2.75rem); }
+.hap-links .button { min-height: 54px; padding-inline: 1.5rem; gap: .9rem; border-radius: .75rem; font-size: 1.04rem; }
+.hap-next { min-height: 44px; display: inline-flex; gap: .6rem; align-items: center; color: #eeeefe; font-weight: 650; text-decoration: none; }
+.hap-next:hover { color: var(--pm-lime); }
+.hap-next span { font-size: 1.35em; }
+#work { min-height: min(85svh, 63rem); }
+
+@media (max-width: 52rem), (max-aspect-ratio: 1/1) {
+  .coaster-home > .hap { min-height: 0; }
+  .hap-film { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; }
+  .hap-film::after { background: linear-gradient(0deg, var(--space), transparent 35%); }
+  .hap-controls { top: 1rem; bottom: auto; }
+  .hap-copy { padding: .5rem var(--pm-gutter) 2.4rem; width: 100%; }
+  .hap-kicker { font-size: clamp(.66rem, 2.3vw, .85rem); gap: .55rem; }
+  .hap h1 { margin: 1.4rem 0 1.1rem; font-size: clamp(3.4rem, 13.8vw, 6rem); }
+  .hap-intro { max-width: 32rem; }
+  .hap-countdown { margin-top: 1.35rem; }
+  .hap-links { margin-top: 1.55rem; flex-wrap: wrap; gap: .5rem 1.15rem; }
+  .hap-links .button { padding-inline: 1rem; font-size: .98rem; min-height: 48px; }
+  .hap-next { font-size: .92rem; }
+  .hap-clock { gap: .9em; }
+  #work { min-height: 0; }
+}
+@media (max-width: 23rem) {
+  .hap-clock { gap: .6em; }
+  .hap-clock strong { font-size: 1.8rem; }
+  .hap-links { gap: .5rem .85rem; }
+  .hap-links .button { gap: .4rem; padding-inline: .75rem; }
+  .hap-kicker span { width: .75rem; }
+}

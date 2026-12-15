@@ -31,7 +31,7 @@
   padding: clamp(2rem, 4vw, 4.5rem) 0 clamp(2rem, 4vw, 4.5rem) var(--pm-gutter);
 }
 .coaster-copy .eyebrow { margin-bottom: 1rem; }
-.coaster-copy h1 {
+.coaster-copy h2 {
   font: 650 clamp(3.2rem, 7.5vw, 9.5rem)/.98 Oswald, "Segoe UI", sans-serif;
   letter-spacing: -.055em;
   color: var(--ink);
@@ -131,7 +131,7 @@
 @media (max-width: 54rem) {
   .coaster-stage { display: flex; flex-direction: column; min-height: 0; align-items: stretch; }
   .coaster-copy { width: auto; padding: clamp(2rem, 6vw, 3.5rem) var(--pm-gutter); }
-  .coaster-copy h1 { font-size: clamp(3rem, 10.2vw, 5.5rem); }
+  .coaster-copy h2 { font-size: clamp(3rem, 10.2vw, 5.5rem); }
   .coaster-intro { margin-block: 1rem 1.2rem; }
   .coaster-scene { aspect-ratio: 16 / 9; }
   .coaster-visual { inset: 0; }

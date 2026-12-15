@@ -75,7 +75,7 @@
   const slug = s => normalize(s).replaceAll(" ","-");
   const planets = [];
   const catalogFilters = { q:"", family:"", tier:"", order:"collection" };
-  const planetGuide = {id:"index", title:"Planet index", category:"Collection", summary:"Search by family or rarity. Percentages show the chance on the free Planet Roll without extra Luck. A 0% result comes from another source. Open its entry to see where to find it."};
+  const planetGuide = {id:"index", title:"Planet index", category:"Collection", summary:"The next update adds 50 Voyage planets and 51 Cosmics to the free Planet Roll. Percentages show base chances before Luck. Aurelia Prime stays exclusive to the group."};
 
   function register(item, extra) {
     routes.set(item.route, item);
@@ -228,7 +228,7 @@
           : part.collection.map(name => routes.get("planet-" + slug(name)));
         const table = el("div", "chance-list");
         const labels = el("div", "chance-head");
-        labels.append(el("span","","Collectible"), el("span","", "Planet Roll chance"));
+        labels.append(el("span","","Collectible"), el("span","", "Next update · Base chance"));
         table.append(labels);
         for (const p of group) {
           const row = link("#"+p.route,"chance-row");
@@ -236,6 +236,7 @@
           table.append(row);
         }
         section.append(table);
+        if (part.collection === "originals") section.append(link("#hatch-index","inline","Compare all Planet Roll chances"));
       }
       if (part.rows) {
         const pairs = el("dl","pairs");
@@ -273,7 +274,7 @@
     return badge;
   }
   function rollChance(p) {
-    return (p.rollPercent ?? 0) + "%";
+    return p.rollPercent == null ? "Group only" : p.rollPercent + "%";
   }
   function sourceOf(p) {
     if (p.family==="Originals") return "Planet Roll";
@@ -284,7 +285,8 @@
     article.append(heading(p, p.tier+" · "+p.family));
     const box = el("div", "specimen");
     const stats = el("div");
-    stats.append(el("strong","",rollChance(p)+" on Planet Roll without extra Luck"),el("p","",p.note));
+    const caption = p.rollPercent == null ? "Group reward" : rollChance(p)+" on Planet Roll · Next update";
+    stats.append(el("strong","",caption),el("p","",p.note));
     box.append(planetIcon(p),stats);
     article.append(box);
     const section = el("section","part");
@@ -307,7 +309,7 @@
     const peers = planets.filter(w => p.family===w.family && w!==p);
     for (const w of peers.slice(0,4)) related.append(worldRow(w));
     article.append(section,back);
-    if (peers.length) article.append(el("h2","related","More in "+p.family), el("p","blurb","Chances shown for Planet Roll without extra Luck."), related);
+    if (peers.length) article.append(el("h2","related","More in "+p.family), el("p","blurb","Next update · Planet Roll chances before Luck."), related);
   }
   function worldRow(p) {
     const a=link("#"+p.route,"world");
@@ -352,6 +354,7 @@
     sort.setAttribute("aria-label","Sort collectibles");
     sort.add(new Option("Collection order","collection"));
     sort.add(new Option("Highest chance","chance"));
+    sort.add(new Option("Lowest chance","rarest"));
     sort.add(new Option("Name A–Z","name"));
     sort.value=catalogFilters.order;
     sort.onchange=()=>{catalogFilters.order=sort.value; update();};
@@ -361,7 +364,8 @@
       const f=catalogFilters;
       const matching=planets.filter(p=>(!f.family||p.family===f.family) && (!f.tier||p.tier===f.tier)
         && includes(p.name+" "+p.family+" "+p.tier, f.q));
-      if (f.order==="chance") matching.sort((a,b)=>(b.rollPercent||0)-(a.rollPercent||0));
+      if (f.order==="chance") matching.sort((a,b)=>(b.rollPercent ?? -1)-(a.rollPercent ?? -1));
+      if (f.order==="rarest") matching.sort((a,b)=>(a.rollPercent ?? Infinity)-(b.rollPercent ?? Infinity));
       if (f.order==="name") matching.sort((a,b)=>a.name.localeCompare(b.name));
       count.textContent=matching.length+" of "+planets.length+" collectibles";
       list.replaceChildren(...matching.map(worldRow));
@@ -369,6 +373,7 @@
     }
     update();
     const header=heading(planetGuide,"Hatch a Planet!");
+    header.querySelector(".eyeline").textContent="Hatch a Planet! · Next update";
     panel.append(header,controls,tally,list);
     content.append(panel);
   }
@@ -406,7 +411,7 @@
     for (const {item} of hits) {
       const a=link("#"+item.route,"hit "+(item.game || item).theme);
       const label=el("div","topic-txt",item.title);
-      const type=item.family ? item.tier+" · "+rollChance(item)+" on Planet Roll" : item.category || "All guides";
+      const type=item.family ? item.tier+" · "+rollChance(item)+(item.rollPercent == null ? "" : " on Planet Roll · Next update") : item.category || "All guides";
       label.append(el("span","blurb",(item.game ? item.game.title+"  /  " : "")+type));
       a.append(item.family ? planetIcon(item) : icon(glyphs[item.id]),label,icon("next"));
       results.append(a);
@@ -460,7 +465,7 @@
     return r.json();
   }
   async function init() {
-    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=planet-facts"),fetchJSON("wiki-planets.json?v=planet-facts")]);
+    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=roll-112"),fetchJSON("wiki-planets.json?v=roll-112")]);
     loadTopics(guides,worlds);
     go(false);
     window.addEventListener("hashchange",()=>{ if (location.hash!=="#main") go(); });

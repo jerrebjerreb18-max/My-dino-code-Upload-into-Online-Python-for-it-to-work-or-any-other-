@@ -330,15 +330,15 @@
         },
         {
           "title": "What is the rarest planet?",
-          "body": "Saturn is the rarest planet on the free Planet Roll. If you include every collectible on the machine, the Mythical Sun is the rarest result."
+          "body": "Saturn is the rarest of the original planets. In the next update, all 19 Mythical planets in Voyages tie at 0.005% each, including Kepler-452 b and Eos f. The rarest collectible overall is the Relativistic Black Hole at 0.0006%."
         },
         {
           "title": "What is the most common planet?",
-          "body": "Mercury is the most common planet on the machine. The Moon appears even more often because you get it whenever none of the other results come up."
+          "body": "Mercury is the most common planet. In the next update its base chance is 18%. The Moon is the most common result overall at 36.162%."
         },
         {
-          "title": "Planet Roll chances",
-          "body": "These percentages show the final chance of each result with no extra Luck. The machine checks rarer results first. Field eggs use different chances that depend on the sector and the egg.",
+          "title": "Original Planet Roll chances",
+          "body": "The free machine unlocks at Rebirth 3. These are the original 11 collectibles. See the planet index for all 112 possible results in the next update. Field eggs use separate chances.",
           "collection": "originals"
         }
       ]
@@ -525,7 +525,7 @@
       "sections": [
         {
           "title": "Kepler planets",
-          "body": "Open Planets → Voyages → Kepler. When a planet is ready, leave space in your bag and press Claim planet. You can also find Kepler planets in field eggs. The chance depends on the sector and the egg.",
+          "body": "Open Planets → Voyages → Kepler. When a planet is ready, leave space in your bag and press Claim planet. Field eggs can also contain Kepler planets. The table shows the free Planet Roll in the next update.",
           "collection": [
             "Kepler-10 b",
             "Kepler-22 b",
@@ -536,7 +536,7 @@
         },
         {
           "title": "Cosmic chances",
-          "body": "All 51 Cosmics have a 0% egg drop chance. Open Planets → Cosmic and choose Pulsars, Quasars or Black holes. When a Cosmic is ready, you’re guaranteed to get the one you claim.",
+          "body": "All 51 Cosmics join the free Planet Roll in the next update. You can still claim a ready reward in Planets → Cosmic. Getting a Cosmic from the machine leaves its guaranteed claim available.",
           "collection": [
             "Beacon Pulsar",
             "Solar Quasar",

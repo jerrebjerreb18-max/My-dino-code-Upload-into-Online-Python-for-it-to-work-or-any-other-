@@ -1,0 +1,710 @@
+{
+  "draw": [
+    {
+      "id": "first-ride",
+      "title": "Build your first coaster",
+      "summary": "Draw two connected sections, ride the lift and choose your next mode.",
+      "category": "Getting started",
+      "sections": [
+        {
+          "title": "Follow the glowing markers",
+          "body": "Press Play. If the guided ride opens, the game is looking for exactly two sections. Lift your finger or release the mouse at B so you can switch tools.",
+          "steps": [
+            "Choose Normal and drag from green A to yellow B. Keep this first line nearly level.",
+            "Choose Chain. Start on B and draw gently uphill to blue C.",
+            "Press Ride! and let the cart reach the end of the track."
+          ]
+        },
+        {
+          "title": "Choose a mode",
+          "body": "After the lesson, open Play to pick what you want to build.",
+          "rows": [
+            [
+              "Sandbox",
+              "The cart has automatic power. Turn Sandbox Obstacles off in Track Tools to try a shape without worrying about low beams."
+            ],
+            [
+              "Realistic",
+              "Use chain lifts to climb, then let gravity carry you down. Add boosts where the cart needs speed."
+            ],
+            [
+              "Station Run",
+              "Follow a passenger’s route through four glowing letters and steer around the stones."
+            ]
+          ]
+        }
+      ],
+      "tip": "For your first free build, try one hill with a long descent and a smaller hill after it. Ride the same shape in Sandbox and Realistic to feel the difference."
+    },
+    {
+      "id": "track-tools",
+      "title": "Track types and pads",
+      "summary": "Choose where to climb, accelerate or send the cart into a little hop.",
+      "category": "Building",
+      "sections": [
+        {
+          "title": "Choose the next section",
+          "body": "Select a track type before you draw. To change type partway along a route, release the line, pick a new tool and start again at the last endpoint.",
+          "rows": [
+            [
+              "Normal",
+              "Use this for ordinary hills, drops and the stretch into the station."
+            ],
+            [
+              "Chain",
+              "Draw uphill to pull the cart toward the crest. A flat chain section gives you no lift."
+            ],
+            [
+              "Boost",
+              "Lay a strip on the approach to a climb to build speed. The cart can coast through it if it is already moving fast."
+            ],
+            [
+              "Super Chain",
+              "A faster lift for uphill sections, available when unlocked."
+            ],
+            [
+              "Super Boost",
+              "A stronger boost with a higher speed limit, available when unlocked."
+            ]
+          ]
+        },
+        {
+          "title": "Try a special pad",
+          "body": "In Sandbox or Realistic, green Bounce gives the cart a visible hop. Pink Low-G reduces gravity. Each uses twice the usual ink. Station Run leaves both pads out of its routes."
+        }
+      ],
+      "tip": "To compare Chain and Boost, use Realistic. Sandbox keeps the cart moving automatically, which can hide the difference."
+    },
+    {
+      "id": "editor-controls",
+      "title": "Drawing and editing controls",
+      "summary": "Connect sections, zoom in on gaps and undo mistakes without clearing the whole ride.",
+      "category": "Building",
+      "sections": [
+        {
+          "title": "Draw on your device",
+          "body": "Select Draw and a rail type. Begin near the end of an existing line to snap the new section into place.",
+          "rows": [
+            [
+              "Mouse",
+              "Hold the left mouse button and drag across the canvas. Release to finish a section."
+            ],
+            [
+              "Touch",
+              "Drag with one finger. Lift it at the point where you want to change tools."
+            ],
+            [
+              "Controller",
+              "Use Y to switch between the tools and the canvas. Move the cursor with the left stick and hold the right trigger to draw or erase."
+            ]
+          ]
+        },
+        {
+          "title": "Find your way around",
+          "body": "Select Pan and drag to move the view. Use + or − to zoom. Fit returns to the center of the build area. Select Draw again when you are ready to lay track."
+        },
+        {
+          "title": "Fix a section",
+          "body": "In a free build, Undo removes your last stroke. Eraser cuts out the part you drag over, so reconnect both ends before riding. Clear removes the whole drawing."
+        }
+      ],
+      "tip": "Example replaces your free build with a sample track. Use it on a blank canvas if you want to keep your current design."
+    },
+    {
+      "id": "station-run",
+      "title": "Station Run routes",
+      "summary": "Deliver Mia, Leo, Ava and Nico, then handle the timed rock detour.",
+      "category": "Challenges",
+      "sections": [
+        {
+          "title": "Connect the four letters",
+          "body": "Choose Station Run from Play. Open Mission to reread the passenger’s request. Draw from A through B and C to D in order, leaving room around both stones. You can release at a letter to change tools.",
+          "rows": [
+            [
+              "Mia · Hilltop",
+              "Keep A to B nearly level. Curve around the first stone as you climb toward C."
+            ],
+            [
+              "Leo · Summit",
+              "Use Chain on a section that rises at least one tenth of the build area’s height."
+            ],
+            [
+              "Ava · Garden",
+              "Follow the downhill markers. Leave room to curve around the second stone before D."
+            ],
+            [
+              "Nico · Loop Park",
+              "Include a broad, smooth loop in one section. Keep its exit clear of the stones."
+            ]
+          ]
+        },
+        {
+          "title": "Watch for the low beam",
+          "body": "Press Ride! when all four letters connect. When the Duck prompt appears, tap it or press C on keyboard or X on a controller. Stay Low! confirms your passenger is tucked in."
+        },
+        {
+          "title": "Beat the detour timer",
+          "body": "From level 7, a falling rock can interrupt longer rides. The editor reopens with a 10-second timer and just two markers.",
+          "steps": [
+            "Start at the new A marker.",
+            "Draw a wide curve around the rock and finish at B. Release to submit the detour.",
+            "If time runs out, choose Retry Detour to try that stretch again."
+          ]
+        }
+      ],
+      "tip": "The finished rail smooths out tight bends. If a detour looks clear but gets rejected, draw a wider arc around the rock."
+    },
+    {
+      "id": "ride-controls",
+      "title": "Ride controls and cameras",
+      "summary": "Duck under beams, switch viewpoints and capture the best moment of a run.",
+      "category": "Riding",
+      "sections": [
+        {
+          "title": "Control the ride",
+          "body": "The cart follows your drawing. Watch the speed display and the track ahead.",
+          "rows": [
+            [
+              "Duck",
+              "Tap the prompt or press C on keyboard or X on a controller when a low beam approaches. Duck again for each new beam."
+            ],
+            [
+              "Pause",
+              "Freeze the ride on the track. Press Resume to continue."
+            ],
+            [
+              "Restart",
+              "Return to the beginning and ride the same track again."
+            ],
+            [
+              "Exit",
+              "Go back to the drawing canvas to adjust your route."
+            ]
+          ]
+        },
+        {
+          "title": "Pick a camera",
+          "body": "Use Cam or press V to switch between POV and Chase. POV puts you in the cart. Chase shows how the cart moves over each hill. Choose Front Cam or press F to see the rider’s reactions."
+        },
+        {
+          "title": "Keep a highlight",
+          "body": "Open Photo to try frames and filters. After a ride, Replay shows a highlight in slow motion. For a comparison run, ride the same track again to see your best run as a ghost cart."
+        }
+      ],
+      "tip": "Your ghost lasts for the current session on that track. Leaving and rejoining clears it."
+    },
+    {
+      "id": "share-codes",
+      "title": "Share a coaster with a code",
+      "summary": "Give a friend a six-letter track code or load a route someone sent you.",
+      "category": "Building",
+      "sections": [
+        {
+          "title": "Share your route",
+          "body": "Finish the track you want to share and ride it once to check the connections. Use the sharing option to name the track and create a six-letter code. Copy the letters exactly for your friend."
+        },
+        {
+          "title": "Load a friend’s track",
+          "body": "Open More on the main menu and choose Codes. Enter all six letters and load the route. Open the drawing view to inspect the track before you ride."
+        },
+        {
+          "title": "If a code fails",
+          "body": "Check the spelling first. A creator can remove their own codes. If you are making a code, check these limits.",
+          "rows": [
+            [
+              "Track name",
+              "Up to 24 characters"
+            ],
+            [
+              "Track size",
+              "Up to 40 sections and 3,000 points"
+            ],
+            [
+              "Codes per player",
+              "Up to 10"
+            ],
+            [
+              "Between creations",
+              "Wait 20 seconds before creating another code."
+            ]
+          ]
+        }
+      ],
+      "tip": "If a route has too many sections, redraw several adjoining Normal sections as one continuous stroke."
+    },
+    {
+      "id": "daily-challenges",
+      "title": "Daily challenges and Thrill Score",
+      "summary": "Follow your daily goal, earn streak rewards and see where your ride ranks.",
+      "category": "Challenges",
+      "sections": [
+        {
+          "title": "Build a daily streak",
+          "body": "Open Daily on the main menu to read today’s goal before drawing. The challenge changes at midnight UTC. If your ride misses the goal, choose Daily Try Again from the results screen.",
+          "rows": [
+            [
+              "3 days",
+              "Sky Trail"
+            ],
+            [
+              "5 days",
+              "Star Sticker"
+            ],
+            [
+              "7 days",
+              "Rainbow Trail"
+            ]
+          ]
+        },
+        {
+          "title": "Compare your rides",
+          "body": "Check your Thrill Score when a ride ends. Open Board from the main menu to compare scores for the week. The weekly board resets on Monday at midnight UTC."
+        }
+      ],
+      "tip": "Try changing just one drop or boost between runs. Compare the score after each ride to see what helped."
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Fix a track that won’t ride",
+      "summary": "Find disconnected rails, restart the guided lesson or simplify a ride that runs slowly.",
+      "category": "Help",
+      "sections": [
+        {
+          "title": "The editor reports a gap",
+          "body": "The builder starts with your first stroke and joins sections by their endpoints. Two lines crossing in the middle can look connected while their ends are still apart.",
+          "steps": [
+            "Select Fit to see the whole route and look for stray strokes.",
+            "Zoom in at the last good connection. Use Undo if the newest section missed the join.",
+            "Select Draw, start on the open endpoint and connect it to the next section. Press Ride! again."
+          ]
+        },
+        {
+          "title": "The canvas moves instead of drawing",
+          "body": "Switch from Pan to Draw. During the tutorial, start on the glowing letter with the tool requested on screen. If you need a fresh start, choose Start Over and draw Normal from A to B, then Chain from B to C."
+        },
+        {
+          "title": "The ride stutters",
+          "body": "Open More, then Settings. Turn on Low Performance and build the track again. The simpler scenery takes effect on the next build. Music and rail volume have separate controls in the same menu."
+        }
+      ],
+      "tip": "If the warning mentions the build area, use Fit and check the lowest part of each dip. Redraw any part that crosses the boundary."
+    }
+  ],
+  "hatch": [
+    {
+      "id": "first-hatch",
+      "title": "Hatch your first planet",
+      "summary": "Bring a pod home, grow it on a pad and put your first planet to work.",
+      "category": "Getting started",
+      "sections": [
+        {
+          "title": "Bring a pod home",
+          "body": "The market compass points toward the field. For a short first run, pick a Meteor Pod close to the starting line.",
+          "steps": [
+            "Walk up to the pod and use Grab. You can carry one at a time.",
+            "Follow the compass home. The Warden chases you while you carry the pod through the field.",
+            "Walk up to an empty pad in your station and choose Place Pod. This starts the growth timer."
+          ]
+        },
+        {
+          "title": "Wait for the Hatch prompt",
+          "body": "These are the standard growth times. Hold Hatch! when the pod is ready to add its planet to your bag.",
+          "rows": [
+            [
+              "Meteor Pod",
+              "12 seconds"
+            ],
+            [
+              "Star Pod",
+              "30 seconds"
+            ],
+            [
+              "Cosmic Pod",
+              "60 seconds"
+            ],
+            [
+              "Comet Pod",
+              "25 seconds · found during Golden Comet"
+            ]
+          ]
+        },
+        {
+          "title": "Start earning Stardust",
+          "body": "Open Planets, choose Bag and press Equip best. Your equipped planets earn Stardust every second. If your income still shows zero, check the Active filter in your bag."
+        }
+      ],
+      "tip": "Watch the New pods timer. Get across the starting line before the reset, even if you still have a few steps to go to your station."
+    },
+    {
+      "id": "sectors",
+      "title": "Sector gates and Wardens",
+      "summary": "Check each gate’s Stardust requirement, the minimum rarity of its pods and how fast the Warden moves.",
+      "category": "Field guide",
+      "sections": [
+        {
+          "title": "Pass the Stardust walls",
+          "body": "Walking through a gate costs nothing. The wall checks your current Stardust balance, so spending on an upgrade can put a sector out of reach again.",
+          "rows": [
+            [
+              "Sector 1",
+              "Open from the start"
+            ],
+            [
+              "Sector 2",
+              "1,000 Stardust · Epic or better"
+            ],
+            [
+              "Sector 3",
+              "15,000 Stardust · Epic or better"
+            ],
+            [
+              "Sector 4",
+              "150,000 Stardust · Legendary or better"
+            ],
+            [
+              "Sector 5",
+              "1,500,000 Stardust · Legendary or better"
+            ]
+          ]
+        },
+        {
+          "title": "Get back past the Warden",
+          "body": "Wardens in sectors 1, 2 and 3 chase at 9, 14 and 20 studs per second. In sectors 4 and 5, they aim for a speed 2.5% and 4.5% above your carrying speed. They slow down gradually when you cross back into an easier sector. Crossing a wall keeps the chase going."
+        },
+        {
+          "title": "Beat the field reset",
+          "body": "Every five minutes, the field refreshes. The game warns you with 15 seconds left. Runners still in the field lose their carry and return to the start for a 10-second countdown. Anyone already home can keep working at their station."
+        }
+      ],
+      "tip": "An Eclipse puts the Wardens to sleep for 60 seconds. Check the reset timer before making a long run."
+    },
+    {
+      "id": "station",
+      "title": "Incubators, floors and lifts",
+      "summary": "Expand from 16 to 24 hatch pads and unlock three more floors at your station.",
+      "category": "Station",
+      "sections": [
+        {
+          "title": "Add more hatch pads",
+          "body": "You start with eight pads on each of two floors. Open Shop, then Upgrades and choose Incubators. Each level adds two pads upstairs.",
+          "rows": [
+            [
+              "Level 1",
+              "1,100 Stardust · 18 pads"
+            ],
+            [
+              "Level 2",
+              "5,500 Stardust · 20 pads"
+            ],
+            [
+              "Level 3",
+              "22,000 Stardust · 22 pads"
+            ],
+            [
+              "Level 4",
+              "82,500 Stardust · 24 pads"
+            ]
+          ]
+        },
+        {
+          "title": "Unlock the next floor",
+          "body": "In Upgrades, choose Unlock floor and tap again to confirm. Each price below covers that floor alone. The extra floors give your planets room to roam.",
+          "rows": [
+            [
+              "Floor 3",
+              "Incubators level 2 · 27,500 Stardust"
+            ],
+            [
+              "Floor 4",
+              "Incubators level 3 · 110,000 Stardust"
+            ],
+            [
+              "Floor 5",
+              "Incubators level 4 · 385,000 Stardust"
+            ]
+          ]
+        },
+        {
+          "title": "Use the lift",
+          "body": "The lift arrives at the back of your station when you unlock floor 3. You can ride with a pod. Use E to go up and F to go down, or choose the matching floor prompt. On a controller, use X and Y."
+        }
+      ],
+      "tip": "Starting from scratch, save 34,100 Stardust for the first two incubator upgrades and floor 3 together."
+    },
+    {
+      "id": "raids",
+      "title": "Raids and station shields",
+      "summary": "Lock your base, recover a stolen pod and learn when a raid ends.",
+      "category": "Station",
+      "sections": [
+        {
+          "title": "Turn on your shield",
+          "body": "New players get 10 minutes of protection. When the station lock reads Ready, hold the lock prompt until the cyan bar fills. The shield blocks new thefts for 60 seconds across all floors. Its recharge starts after the shield ends."
+        },
+        {
+          "title": "Recover your pod",
+          "body": "A raid alert names the player carrying your pod. Stay in the server and catch up before they place it.",
+          "steps": [
+            "Keep your hands free so you can use the thief’s lift if they go upstairs.",
+            "Equip the Comet Bat and use Swing, click or press Q to tag the carrier. A successful recovery returns the pod to a free pad.",
+            "Check your station for the recovered pod. Leaving during an active theft gives the carrier the pod."
+          ]
+        },
+        {
+          "title": "How a raid works",
+          "body": "At an unshielded station, hold Steal for one second with F or controller Y. Carry the pod back and place it on your own free incubator. Only one theft can be active against a station at a time. After it ends, an unlocked station can be raided again immediately."
+        }
+      ],
+      "tip": "Open Shop, then Upgrades and choose Base Shield. Each of the four levels cuts 10 seconds from the recharge, bringing it down from 60 seconds to 20."
+    },
+    {
+      "id": "planet-bag",
+      "title": "Equip, follow and fuse planets",
+      "summary": "Manage your bag, compare size and weight, and choose a follower for extra income.",
+      "category": "Collection",
+      "sections": [
+        {
+          "title": "Choose your earners",
+          "body": "Open Planets and choose Bag. Equip best fills your available slots with the highest earners. You start with four slots and can unlock four more in Shop under Upgrades. The standard bag holds 30 planets.",
+          "rows": [
+            [
+              "Income",
+              "Sort by Stardust earned per second."
+            ],
+            [
+              "Biggest",
+              "Sort by visible size, including rings."
+            ],
+            [
+              "Most kg",
+              "Sort by mass, even when two planets look similar."
+            ]
+          ]
+        },
+        {
+          "title": "Take a follower along",
+          "body": "Select an equipped planet and press Follow. You start with one follower. The three Followers upgrades cost 12,000, 64,000 and 240,000 Stardust. Each adds one place. Only your strongest follower bonus applies. A Moon and a Rift Black Hole together give the same bonus as the Rift Black Hole alone."
+        },
+        {
+          "title": "Use your duplicates",
+          "body": "Fuse takes three eligible copies of the same planet and tier. It uses the three lowest earners first and prioritizes missing discoveries in the next available tier. Favorite the copy you want to keep before fusing."
+        }
+      ],
+      "tip": "Favorites are protected from selling and fusion. Ordinary favorites still reset when you rebirth."
+    },
+    {
+      "id": "voyages",
+      "title": "Voyages and Cosmic rewards",
+      "summary": "Claim Kepler planets, pulsars, quasars and black holes as your hatch count grows.",
+      "category": "Collection",
+      "sections": [
+        {
+          "title": "Claim a planet in Voyages",
+          "body": "Hatch pods to unlock milestones during a run. Open Planets, choose Voyages, then select Kepler to see these five core planets. Select a ready planet and press Claim planet. Leave one free space in your bag.",
+          "rows": [
+            [
+              "3 hatches",
+              "Kepler-10 b"
+            ],
+            [
+              "10 hatches",
+              "Kepler-22 b"
+            ],
+            [
+              "20 hatches",
+              "Kepler-186 f"
+            ],
+            [
+              "35 hatches",
+              "Kepler-16 b"
+            ],
+            [
+              "55 hatches",
+              "Kepler-452 b"
+            ]
+          ]
+        },
+        {
+          "title": "Find Cosmic milestones",
+          "body": "Open Cosmic in Planets and choose Pulsars, Quasars or Black holes. All 51 Cosmics use the same hatch count as your Voyages. Here are six milestones to look for.",
+          "rows": [
+            [
+              "70 hatches",
+              "Beacon Pulsar"
+            ],
+            [
+              "90 hatches",
+              "Solar Quasar"
+            ],
+            [
+              "115 hatches",
+              "Halo Black Hole"
+            ],
+            [
+              "145 hatches",
+              "Vela Pulsar"
+            ],
+            [
+              "180 hatches",
+              "Tidal Quasar"
+            ],
+            [
+              "220 hatches",
+              "Rift Black Hole"
+            ]
+          ]
+        },
+        {
+          "title": "Switch forms or replay the reveal",
+          "body": "Where a Cosmic offers Original and Mythical, preview each form and select Use Mythical or Use original. Switching is free and keeps the same income. To watch a reveal again, select an eligible planet in your bag and tap Replay."
+        }
+      ],
+      "tip": "Each milestone can be claimed once per run. Claiming a planet leaves your hatch count intact. Rebirth resets the count and claims."
+    },
+    {
+      "id": "rebirth",
+      "title": "Rebirth requirements and resets",
+      "summary": "Check your next goal, its Stardust cost and exactly what you keep after a reset.",
+      "category": "Progression",
+      "sections": [
+        {
+          "title": "Meet both requirements",
+          "body": "Open Rebirth to see your progress. You need the goal and its Stardust cost together. Your first three rebirths raise planet income to 1.25×, 1.5× and 2×.",
+          "rows": [
+            [
+              "Rebirth 1",
+              "Hatch 5 pods · 1,000 Stardust"
+            ],
+            [
+              "Rebirth 2",
+              "Discover over 75% of core planets · 5,000 Stardust"
+            ],
+            [
+              "Rebirth 3",
+              "Hatch 15 pods · 10,000 Stardust"
+            ],
+            [
+              "Rebirth 4 onward",
+              "Hatch 15 pods per run · add 5,000 Stardust to the previous price"
+            ]
+          ]
+        },
+        {
+          "title": "Check core discoveries",
+          "body": "Open Dictionary in the Rebirth menu. For Rebirth 2 you need at least 13 of the 16 core discoveries. The 11 originals and the five Kepler planets listed under Voyages count. A Secret form and its regular version count as one discovery."
+        },
+        {
+          "title": "Review before confirming",
+          "body": "Finish your delivery or raid first. Open the review and check the counts before choosing Reset & Rebirth. The reset is permanent.",
+          "rows": [
+            [
+              "Resets",
+              "Ordinary planets, including favorites, eggs on pads, regular Stardust, upgrades, extra floors, quests and potions."
+            ],
+            [
+              "Stays",
+              "Rebirth bonus, passes, protected paid items, group and code rewards, and the protected Stardust amount shown in the review."
+            ]
+          ]
+        }
+      ],
+      "tip": "After a rebirth, open your bag and equip the planets you kept. Their active and follower selections reset."
+    },
+    {
+      "id": "potions",
+      "title": "Quests and potions",
+      "summary": "Turn routine deliveries, hatches and planet income into repeatable rewards.",
+      "category": "Progression",
+      "sections": [
+        {
+          "title": "Collect a quest reward",
+          "body": "Open Potions and choose Quests. Press Claim once the goal is complete. Claiming starts that quest again. You also earn one ticket for every pod you hatch.",
+          "rows": [
+            [
+              "Deliver 2 field pods",
+              "Bloom Mist and 2 tickets"
+            ],
+            [
+              "Hatch 3 pods",
+              "Solar Syrup and 2 tickets"
+            ],
+            [
+              "Earn planet income for 2 minutes",
+              "Comet Juice and 1 ticket"
+            ],
+            [
+              "Deliver 3 field pods",
+              "Lucky Clover and 1 ticket"
+            ],
+            [
+              "Deliver 10 field pods",
+              "Nova Luck and 3 tickets"
+            ]
+          ]
+        },
+        {
+          "title": "Choose the right moment",
+          "body": "Switch back to Potions and press Use. Only one Luck potion can be active at a time.",
+          "rows": [
+            [
+              "Bloom Mist",
+              "Cuts up to 30 seconds from each pod already growing on your pads."
+            ],
+            [
+              "Solar Syrup",
+              "Doubles planet income for 5 minutes. Equip a planet first."
+            ],
+            [
+              "Comet Juice",
+              "Boosts walking speed by 25% for 5 minutes, up to the speed cap."
+            ],
+            [
+              "Lucky Clover",
+              "Adds 20% hatch Luck for 5 minutes."
+            ],
+            [
+              "Nova Luck",
+              "Adds 35% hatch Luck for 5 minutes."
+            ]
+          ]
+        }
+      ],
+      "tip": "Start several pods together before using Bloom Mist. A single dose can finish a fresh Star Pod and halve a fresh Cosmic Pod’s standard timer."
+    },
+    {
+      "id": "settings",
+      "title": "Calm Mode and controls",
+      "summary": "Make a busy station easier to read, slow down for precise movement and adjust the sound.",
+      "category": "Getting started",
+      "sections": [
+        {
+          "title": "Clear your view",
+          "body": "Open Settings to change the lighting and planet visibility for your screen. The game also reads your Roblox motion preference.",
+          "rows": [
+            [
+              "Calm Mode",
+              "Turns off the snow and softens the lights."
+            ],
+            [
+              "Hide others",
+              "Hides other players’ planets while keeping yours visible."
+            ],
+            [
+              "Reduced Motion",
+              "Turn this on in Roblox for gentler menus and shorter reveals."
+            ]
+          ]
+        },
+        {
+          "title": "Adjust walking speed",
+          "body": "In Settings, drag Walk Speed or use the plus and minus buttons for half-step changes. Tap MAX to restore your highest unlocked speed. Lowering the slider keeps your Rocket Boots upgrades."
+        },
+        {
+          "title": "Balance the audio",
+          "body": "Music and SFX have separate sliders. Turn Music down if you want to hear raid alerts and other cues more clearly. Release the slider to save your choice."
+        }
+      ],
+      "tip": "If you keep overshooting small hatch pads, lower Walk Speed while you organize your station, then tap MAX before your next run."
+    }
+  ]
+}

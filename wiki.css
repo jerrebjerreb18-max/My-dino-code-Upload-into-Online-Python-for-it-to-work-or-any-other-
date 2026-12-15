@@ -1,0 +1,291 @@
+@font-face {
+  font-family: Lilita;
+  src: url(assets/lilita-one.ttf) format("truetype");
+  font-display: swap;
+}
+body.studio-site.wiki-page {
+  --night: #0c111d;
+  --surface: #151f30;
+  --rule: #29374a;
+  --body: #c2cede;
+  --quiet: #a7b7cc;
+  --accent: var(--pm-lime);
+  background: var(--night);
+}
+.wiki-main {
+  background:
+    radial-gradient(ellipse 75% 415px at 50% 0%, #203454 0%, transparent 93%),
+    var(--night);
+  padding-bottom: clamp(42px,6.6vh,100px);
+}
+.wiki-main.inside { background: linear-gradient(#142137, var(--night) 315px); }
+.wiki-main [hidden] {display:none!important}
+.wiki-main a {text-decoration:none}
+.wiki-main button, .wiki-main select {cursor:pointer}
+.wiki-main button, .wiki-main input, .wiki-main select {font:inherit;color:inherit}
+.wiki-main :is(input, select):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.wiki-main h1, .wiki-main h2, .wiki-main h3 {line-height:1.13}
+.wiki-main h2 {font-size:clamp(22px,2.1vw,30px);letter-spacing:-.03em}
+.wiki-main .sr {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.wiki-main .icon {
+  flex:none; width:1.3em; height:1.3em; fill:none; stroke:currentColor; stroke-width:1.85;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.wiki-inner,.inside .masthead {width:min(1224px,100% - var(--pm-gutter)*2);margin-inline:auto}
+#view:focus, #matches:focus {outline:0}
+.draw {--accent:#70dafa;--halo:#49b6fd}
+.hatch {--accent:#c5a5ff;--halo:#996dff}
+
+/* The illustrated header collapses to a compact search strip on article pages. */
+.masthead {
+  isolation:isolate;position:relative;display:flex;align-items:center;
+  flex-direction:column;gap:22px;padding:clamp(44px,6.5vh,80px) 0 clamp(38px,5.3vh,64px);
+}
+.skyline {
+  z-index:-1;position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  background-image:radial-gradient(circle,#9ebee840 1px,transparent 1.4px);
+  background-position:center;background-size:26px 26px;
+  mask-image:linear-gradient(transparent,black 28%,black 68%,transparent);
+}
+.skyline svg {position:absolute;top:48%;width:clamp(310px,29vw,515px);transform:translateY(-42%)}
+.skyline .rails {right:calc(50% + clamp(290px,22vw,380px));color:#52caff;opacity:.38;mask-image:linear-gradient(90deg,transparent 2%,black 30%,black 58%,transparent)}
+.skyline .orbit {left:calc(50% + clamp(292px,22vw,380px));color:#baa0ff;opacity:.5;transform:translateY(-48%)}
+.wiki-name,.banner h2,.banner h1 {font:400 clamp(58px,6.25vw,90px)/1 Lilita,system-ui,sans-serif;letter-spacing:-.025em;color:white}
+.wiki-name {position:relative;white-space:nowrap;text-shadow:0 4px 0 #070e2180}
+.wiki-name span {color:var(--pm-lime)}
+.wiki-name:before,.wiki-name:after {
+  content:"";position:absolute;background:var(--pm-lime);height:.28em;width:.26em;
+  clip-path:polygon(50% 0,62% 36%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 36%);
+  right:-.31em;top:.015em;transform:rotate(12deg);
+}
+.wiki-name:before {right:-.43em;top:.27em;transform:scale(.48);background:white}
+.wiki-search {
+  display:flex;gap:14px;align-items:center;min-height:58px;
+  width:min(626px,100% - var(--pm-gutter)*2);padding:4px 16px 4px 21px;
+  background:#101a2a;box-shadow:0 10px 24px -8px #0005, inset 0 1px #ffffff08;
+  border:1px solid #495d79;border-radius:16px;color:#b8c8dd;
+}
+.wiki-search:focus-within {border-color:var(--pm-lime);box-shadow:0 0 0 3px #c7f56f25}
+.wiki-search input {width:100%;height:42px;padding:0;min-width:0;background:transparent;color:white;border:0}
+.wiki-search input::placeholder {color:#b4c3d6;opacity:1}
+.wiki-search input:focus-visible {outline:0}
+.wiki-search input::-webkit-search-cancel-button {display:none}
+.wiki-search>.icon {width:23px;height:23px}
+.wiki-search kbd {font:600 14px/26px var(--mono);text-align:center;height:28px;min-width:27px;border:1px solid #42536b;border-radius:6px;background:#1f2c40}
+.wiki-search .dismiss {background:none;border:0;font:24px/1 system-ui;width:38px;height:40px;padding:0}
+.inside .masthead {flex-direction:row;justify-content:space-between;padding:27px 0 25px;border-bottom:1px solid var(--rule)}
+.inside .skyline,.inside .wiki-name:before,.inside .wiki-name:after {display:none}
+.inside .wiki-name {font-size:36px}
+.inside .wiki-search {width:min(440px,65%);min-height:46px;border-radius:12px;padding:1px 10px 1px 15px}
+
+/* Game covers and popular guides */
+.shelf {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,2.1vw,32px)}
+.game-card {
+  background:linear-gradient(154deg,#192639,var(--surface) 60%);
+  border-radius:22px;box-shadow:0 10px 30px #03081633;overflow:hidden;
+  border:1px solid #344057;transition:border-color .2s;
+}
+.game-card:has(.banner:hover) {border-color:var(--accent)}
+.banner {
+  position:relative;display:flex;align-items:flex-end;justify-content:space-between;isolation:isolate;
+  overflow:hidden;aspect-ratio:2.08;width:100%;background:#293656;padding:clamp(18px,2vw,30px);
+}
+.banner:focus-visible {outline-offset:-4px}
+.banner img,.banner:before {position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover}
+.banner img {object-position:50% 25%;transition:transform .45s cubic-bezier(.16,.7,.25,1)}
+.banner:before {
+  content:"";z-index:0;background:linear-gradient(180deg,transparent 26%,#0a112619 48%,#070d1cc9 88%,#0a111fee),
+  linear-gradient(39deg,#05092270,transparent 45%);
+}
+.caption,.go {position:relative}
+.banner h2,.banner h1 {text-shadow:0 3px 6px #03061870,0 2px 0 #080d2280;font-size:clamp(30px,3.55vw,52px);letter-spacing:-.017em}
+.meta {display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;line-height:1.3;font-weight:600;color:#f1f5ff}
+.meta .icon {color:var(--accent);width:18px;height:18px}
+.dot {background:#d0d5e0bb;border-radius:50%;width:4px;height:4px;margin-inline:2px}
+.go {
+  width:46px;height:46px;display:grid;place-items:center;flex:none;border:1px solid #fff8;
+  border-radius:50%;background:#10182c99;color:white;transition:background .2s, color .2s, transform .2s;
+}
+.go .icon {width:25px;height:25px}
+.banner:hover img {transform:scale(1.038)}
+.banner:hover .go,.banner:focus-visible .go {transform:translateX(3px);background:white;color:var(--night)}
+.picks {padding:0 clamp(18px,2vw,30px) 9px}
+.pick-head,.see-all,.topic,.hit,.world,.directory-top,.trail,.side-top,.share,.play-game,.byline,.ends,.ends a,.back-index,.tally {
+  display:flex;align-items:center;
+}
+.pick-head,.directory-top,.byline,.tally,.ends,.side-top {justify-content:space-between;gap:12px}
+.pick-head {min-height:54px;padding-top:5px}
+.pick-head h3,.eyeline {font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;font-weight:750;color:#a6b7cd}
+.see-all {font-weight:650;font-size:14px;color:var(--accent);min-height:42px;gap:7px}
+.see-all .icon {width:16px}
+.see-all:hover {text-decoration:underline;text-underline-offset:4px}
+.topic,.hit,.world {gap:14px;min-height:56px;color:var(--pm-ink);font-weight:620;line-height:1.32}
+.topic+.topic,.hit+.hit {border-top:1px solid var(--rule)}
+.topic-txt {flex:1;min-width:0;overflow-wrap:anywhere}
+:is(.topic,.hit,.world)>.icon:first-child {color:var(--accent);width:21px;height:21px}
+:is(.topic,.hit,.world)>.icon:last-child {width:17px;height:17px;color:#95a6be;transition:transform .16s}
+:is(.topic,.hit,.world):hover>.icon:last-child {transform:translateX(3px);color:var(--accent)}
+:is(.topic,.hit,.world):hover,.trail a:hover,.side-top:hover,.share:hover,.ends a:hover,.back-index:hover {color:var(--accent)}
+
+/* Navigation and reading */
+.trail {gap:7px;padding:22px 0 26px;flex-wrap:wrap;font-size:14px;color:var(--quiet)}
+.trail .icon {width:14px;height:14px;color:#698099}
+.trail span {color:var(--pm-ink)}
+.banner.wide {aspect-ratio:auto;min-height:206px;border-radius:20px;background:#19273e;padding:30px}
+.wide img {width:68%;left:auto;object-position:50% 31%}
+.wide:before {background:linear-gradient(95deg,#17263b 6%,#17263b 32%,#17263b9c 48%,transparent 73%)}
+.directory-top {margin:36px 0 20px}
+.play-game {
+  background:var(--pm-lime);color:#132019;border-radius:10px;font-weight:750;
+  justify-content:center;gap:9px;min-height:42px;padding:8px 15px;font-size:14px;
+}
+.play-game:hover {background:#dcffa5}
+.directory,.universe {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.directory .topic,.world {background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:19px}
+.directory .topic:hover,.world:hover {border-color:var(--halo)}
+.blurb {display:block;margin-top:5px;font-size:14px;font-weight:400;color:var(--body);line-height:1.5}
+.reader {display:grid;grid-template-columns:minmax(230px,27%) minmax(0,764px);gap:clamp(34px,6vw,88px);align-items:start}
+.side {position:sticky;top:18px;max-height:calc(100vh - 36px);overflow-y:auto;padding:10px 16px 18px;background:var(--surface);border-radius:16px;border:1px solid var(--rule)}
+.side-top {font:400 25px/1.3 Lilita,sans-serif;padding:7px 4px 13px}
+.side-top .icon {width:20px}
+.side .topic {font-size:14px;min-height:44px;background:transparent;padding:9px;gap:11px;border:0;border-radius:9px;font-weight:550}
+.side .topic>.icon:first-child {width:17px;height:17px}
+.side .topic>.icon:last-child {display:none}
+.side .topic[aria-current] {background:color-mix(in srgb,var(--halo) 16%,transparent);color:var(--accent)}
+.side .play-game {margin-top:15px}
+.article-head h1 {font:400 clamp(35px,4vw,54px)/1.07 Lilita,sans-serif;letter-spacing:-.014em;text-wrap:balance}
+.byline {margin-bottom:10px}
+.eyeline,.copy .inline,.copy .back-index {color:var(--accent)}
+.byline .share,.clear {
+  border-radius:9px;padding:6px 11px;background:var(--surface);border:1px solid #364861;
+  color:var(--pm-ink);font-size:13px;font-weight:650;gap:8px;min-height:36px;
+}
+.byline .share:hover,.filters .clear:hover {border-color:var(--accent);color:var(--accent)}
+.copy-link {background:var(--surface);width:48%;border:1px solid var(--rule)}
+.summary {margin-top:12px;font-size:clamp(17px,1.3vw,20px);line-height:1.55;color:var(--body);max-width:68ch}
+.part {border-top:1px solid var(--rule);margin-top:29px;padding-top:28px}
+.copy h2 {font-size:clamp(21px,1.9vw,26px);margin-bottom:14px}
+.copy p,.copy li,.copy dd {color:#ced9e7;line-height:1.7}
+.steps {list-style:none;padding:0;counter-reset:guide;margin-top:18px}
+.steps li {position:relative;padding-left:44px;margin-top:15px;counter-increment:guide}
+.steps li:before {
+  position:absolute;top:0;left:0;content:counter(guide);background:var(--surface);
+  color:var(--accent);width:29px;height:29px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:14px;
+}
+.pairs {border-radius:14px;background:var(--surface);margin-top:19px;padding:0 18px}
+.pairs div {display:grid;grid-template-columns:minmax(125px,25%) 1fr;gap:22px;padding:14px 0;align-items:baseline}
+.pairs div+div {border-top:1px solid var(--rule)}
+.pairs dt {font-weight:650;color:white}
+.copy .inline {display:inline-block;text-decoration:underline;text-underline-offset:3px}
+.part>.inline {margin-top:14px}
+.copy .note {display:flex;align-items:flex-start;gap:15px;border-left:3px solid var(--accent);background:var(--surface);padding:17px 19px;margin:29px 0;border-radius:0 12px 12px 0}
+.note .icon {color:var(--accent);margin-top:4px}
+.ends {border-top:1px solid var(--rule);padding-top:20px}
+.ends a,.back-index {color:var(--body);gap:10px;font-weight:650;font-size:15px;min-height:44px}
+.ends a:last-child {text-align:right}
+
+/* Search and collectible index */
+#matches {max-width:810px;margin:0 auto}
+.result-count {overflow-wrap:anywhere;padding-bottom:15px}
+.hit {padding:15px 4px;gap:18px;font-size:17px}
+.hit>.icon:first-child {margin:0 10px}
+.empty {color:var(--body);padding:20px 0}
+.catalog {max-width:1080px;margin:auto}
+.filters {display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;margin:25px 0 15px}
+.filters input,.filters select,.filters .clear,.tally select {
+  border-radius:11px;background:var(--surface);padding:10px 14px;min-width:0;border:1px solid #364861;min-height:46px;color:var(--pm-ink)
+}
+.tally {font-size:14px;color:var(--quiet);margin-bottom:13px}
+.tally select {background:var(--night);min-height:40px;padding:4px 8px;border-color:transparent}
+.world {padding:14px 18px;font-size:16px}
+.goal {font-size:13px;color:var(--quiet);font-weight:550}
+.orb {
+  position:relative;display:block;width:35px;height:35px;flex:none;margin:0 4px;
+  color:var(--orb);background:linear-gradient(155deg,#fff8,transparent 28%,#08153999 70%,#060822e0),var(--orb);
+  border-radius:50%;box-shadow:0 0 14px color-mix(in srgb,var(--orb) 18%,transparent),inset 1px 2px 3px #ffffff36;
+}
+.orb:after {
+  content:"";position:absolute;inset:30% -22%;transform:rotate(-25deg);
+  border:2px solid currentColor;border-radius:50%;clip-path:polygon(0 0,15% 0,15% 52%,85% 52%,85% 0,100% 0,100% 100%,0 100%);
+}
+.orb:is(.kepler,.worlds,.exoplanets):after {inset:-1% 0 auto auto;width:18%;height:18%;border:0;background:currentColor;box-shadow:0 0 0 3px var(--surface);clip-path:none}
+.orb.black-holes {background:#080712;border:2px solid var(--orb);box-shadow:0 0 12px var(--orb),inset 0 0 8px var(--orb)}
+.orb.quasars:after,.orb.pulsars:after {inset:44% -17%;transform:rotate(-64deg);background:#fff;box-shadow:0 0 8px currentColor;clip-path:none}
+.orb.pulsars:after {transform:rotate(31deg)}
+.specimen {display:flex;align-items:center;gap:30px;background:var(--surface);padding:32px;margin-top:25px;border:1px solid var(--rule);border-radius:16px}
+.specimen .orb {width:64px;height:64px}
+.specimen strong {font-size:20px}
+.back-index {display:inline-flex;margin:22px 0}
+.related {margin-top:20px}
+.copy .universe {grid-template-columns:1fr}
+@media (min-width:791px) {
+  .side {grid-column:1;grid-row:1}
+}
+@media (max-width:980px) {
+  .skyline .rails {right:71%}
+  .skyline .orbit {left:72%}
+  .skyline svg {opacity:.25!important}
+  .banner {aspect-ratio:1.75}
+  .world {padding:14px;gap:10px;font-size:15px}
+  .reader {gap:24px}
+  .side {padding:8px 10px 14px}
+}
+@media (max-width:790px) {
+  .reader,.directory,.universe {grid-template-columns:minmax(0,1fr)}
+  .side {position:static;order:2;max-height:none;padding:14px;margin-top:12px}
+  .filters {grid-template-columns:1fr 1fr auto;gap:8px}
+  .filters input {grid-column:1/-1}
+  .filters select {width:100%;padding-inline:7px}
+  .filters .clear {padding-inline:10px}
+  .wiki-main .topic {font-size:15px;gap:10px}
+  .meta {font-size:13px}
+  .go {width:36px;height:36px}
+  .go .icon {width:20px;height:20px}
+}
+@media (max-width:700px) {
+  .masthead {padding:34px 0 28px;gap:18px}
+  .inside .masthead {align-items:stretch;flex-direction:column;gap:16px;padding:20px 0}
+  .inside .wiki-name {align-self:flex-start;font-size:31px}
+  .inside .wiki-search {width:100%}
+  .wiki-search {min-height:52px;padding-left:15px;gap:10px;border-radius:13px}
+  .wiki-search kbd {display:none}
+  .skyline svg {width:190px;top:36%}
+  .skyline .rails {right:calc(50% + 66px)}
+  .skyline .orbit {left:calc(50% + 64px)}
+  .shelf {grid-template-columns:1fr;max-width:520px;margin:auto;gap:24px}
+  .banner {aspect-ratio:2}
+  .banner h2,.banner h1 {font-size:clamp(29px,7vw,39px)}
+  .banner.wide {min-height:170px;padding:20px}
+  .wide img {width:100%}
+  .wide:before {background:linear-gradient(transparent 25%,#070d1cec)}
+  .game-card {border-radius:17px}
+  .topic {min-height:51px}
+  .pick-head {min-height:49px}
+  .meta {margin-top:6px;gap:6px}
+  .trail {font-size:13px;gap:4px;padding-block:17px}
+  .pairs div {grid-template-columns:1fr;gap:3px}
+  .specimen {padding:20px;gap:20px}
+  .specimen .orb {width:38px;height:38px}
+  .world {flex-wrap:wrap}
+  .world .topic-txt {flex-basis:40%}
+  .goal {max-width:26%;text-align:right}
+  .ends a {font-size:14px}
+  .directory-top {margin-top:25px}
+}
+@media (max-width:395px) {
+  .banner {aspect-ratio:1.82;padding:15px}
+  .wiki-name {font-size:49px}
+  .wiki-search input {font-size:15px}
+  .meta {font-size:12px}
+  .filters {grid-template-columns:1fr 1fr}
+  .filters .clear {grid-column:1/-1;min-height:36px;font-size:14px}
+  .world .icon:last-child {display:none}
+  .world {font-size:14px}
+  .world .goal,.world .blurb {font-size:12px}
+}
+@media (prefers-reduced-motion: reduce) {
+  .wiki-main * {transition:none!important}
+  .banner:hover img,.banner:hover .go {transform:none}
+}

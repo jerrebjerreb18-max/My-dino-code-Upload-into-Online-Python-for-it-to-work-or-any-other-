@@ -22,7 +22,7 @@
   <script src="script.js" defer></script>
   <script src="cookie-notice.js" defer></script>
   <script src="home.js" defer></script>
-  <link rel="stylesheet" href="site-navigation.css?v=slate-layout"><script src="policy-gate.js"></script>
+  <link rel="stylesheet" href="site-navigation.css?v=wiki"><script src="policy-gate.js?v=wiki"></script>
 </head>
 <body class="studio-site coaster-landing" data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -31,6 +31,7 @@
       <a class="pm-home" href="index.html" aria-label="Potential Millionaires home">PM</a>
       <nav class="pm-nav" aria-label="Main navigation">
         <a href="news.html">News</a>
+        <a href="wiki.html">Wiki</a>
         <a href="dashboards.html">Dashboards</a>
         <a href="policies.html">Policies</a>
         <a class="pm-login" href="dashboard.html?workspace=bot">Log in</a>
@@ -73,6 +74,7 @@
           <a class="button button-primary" href="https://www.roblox.com/games/93780774246658"><span id="hap-action">View on Roblox</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
           </a>
+          <a class="hap-next" href="wiki.html#hatch-a-planet">Game wiki</a>
           <a class="hap-next" href="#work">DrawCoaster <span aria-hidden="true">↓</span></a>
         </div>
       </div>
@@ -84,17 +86,17 @@
           <h2 id="hero-title">DrawCoaster</h2>
           <p class="coaster-intro">Sketch a track, add lifts and boosts, then ride what you built.</p>
           <div class="coaster-actions">
-            <a class="button button-primary" href="https://www.roblox.com/games/93604002425617">Play on Roblox <span aria-hidden="true">↗</span></a>
+            <a class="button button-primary" href="https://www.roblox.com/games/93604002425617">View on Roblox <span aria-hidden="true">↗</span></a>
             <a class="button button-outline" href="drawcoaster.html">How to play</a>
           </div>
         </div>
         <figure class="coaster-scene" id="coaster-scene">
           <div class="coaster-visual">
-            <img id="coaster-frame" src="assets/drawcoaster-ride-preview.webp" alt="A player rides a yellow cart toward a glowing lift on a pink track." width="1188" height="522" loading="lazy">
-            <video id="coaster-video" data-src="assets/drawcoaster-ride-preview.mp4" preload="none" muted playsinline loop aria-label="DrawCoaster gameplay preview" hidden></video>
+            <img id="coaster-frame" src="assets/wiki-drawcoaster.webp" alt="A rider throws both hands up as a yellow coaster car speeds down a pink track." width="1320" height="660" loading="lazy">
+            <video id="coaster-video" poster="assets/wiki-drawcoaster.webp" data-src="assets/drawcoaster-ride-preview.mp4" preload="none" muted playsinline loop aria-label="DrawCoaster gameplay preview" hidden></video>
           </div>
           <figcaption class="coaster-scene-tools">
-            <span class="coaster-caption" id="coaster-caption" aria-live="polite">DrawCoaster gameplay</span>
+            <span class="coaster-caption" id="coaster-caption" aria-live="polite">The big drop</span>
             <button class="coaster-play" id="coaster-play" type="button" aria-controls="coaster-video" hidden>Play ride clip</button>
           </figcaption>
         </figure>
@@ -109,7 +111,7 @@
           <span><strong>Test</strong><small>Try the obstacles</small></span>
         </button>
         <button type="button" data-scene="ride" aria-controls="coaster-scene" aria-pressed="true">
-          <img src="assets/drawcoaster-ride-preview.webp" alt="" width="1188" height="522" loading="lazy">
+          <img src="assets/wiki-drawcoaster.webp" alt="" width="1320" height="660" loading="lazy">
           <span><strong>Ride</strong><small>Watch a run</small></span>
         </button>
       </div>

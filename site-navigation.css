@@ -86,6 +86,16 @@ body:is(.studio-site, .legal-page, .pm-dashboard) {
   padding-inline: clamp(8px, 1.15vw, 16px);
 }
 .pm-nav .pm-login:hover { border-color: var(--pm-lime); }
+@media (max-width: 430px) {
+  .pm-nav-wrap { gap: 5px; padding-inline: 10px; }
+  .pm-nav { gap: 2px; }
+  .pm-nav a { padding-inline: 4px; }
+  .pm-nav .pm-login { padding-inline: 6px; }
+}
+@media (max-width: 355px) {
+  .pm-nav-wrap { flex-wrap: wrap; justify-content: center; }
+  .pm-nav { justify-content: center; }
+}
 .pm-nojs { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
 html:not([data-pm-policy="accepted"]) body[data-pm-guarded] > :not(.pm-nojs) { display: none !important; }
 html[data-pm-policy="required"] [data-pm-after-policy] { display: none !important; }

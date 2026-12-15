@@ -106,6 +106,7 @@ h3 { line-height: 1.25; }
   background: var(--panel);
 }
 .hero-copy { align-self: center; padding: clamp(1.65rem, 4vw, 3.6rem); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .eyebrow {
   margin-bottom: .9rem;
   color: var(--lime);

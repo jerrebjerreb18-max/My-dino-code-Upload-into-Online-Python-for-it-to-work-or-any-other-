@@ -7,7 +7,7 @@
   ]);
   const destinations = new Set([
     "/", "/index.html", "/news.html", "/dashboards.html", "/dashboard.html",
-    "/support.html", "/staff.html", "/plans.html", "/drawcoaster.html",
+    "/support.html", "/staff.html", "/plans.html", "/drawcoaster.html", "/wiki.html",
   ]);
 
   function accepted() {

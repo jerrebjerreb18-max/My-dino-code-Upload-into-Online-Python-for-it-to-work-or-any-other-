@@ -1,0 +1,38 @@
+name: Announce published website and wiki updates
+on:
+  workflow_run:
+    workflows: ["Deploy Potential Millionaires site", "Deploy ERLC backend and website"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: pm-notices-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read trusted main history
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify routing offline
+        run: node --test --test-reporter=dot .github/pm-updates/*.test.mjs
+      - name: Post changed sections through Millionaire Bot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: node .github/pm-updates/deploy.mjs

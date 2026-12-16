@@ -3,18 +3,18 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
   const $ = sel => document.querySelector(sel);
   const panel = $("#moderatorPanel"), roles = $("#moderatorRoles"), dialog = $("#panelDialog");
   const permissions = [
-    ["warn","Warn","Create warning logs.","warn"],
-    ["kick","Kick","Create kick logs.","kick"],
-    ["ban","Ban","Create ban logs and complete Ban BOLOs.","ban"],
-    ["bolo","Ban BOLO","Flag a player for a ban review.","flag"],
-    ["note","Note","Write notes on specific players.","note"],
-    ["admin","Administrator","Use every moderation panel permission, including deletion.","shield"],
-    ["edit","Edit Log","Change the reason on a log.","edit"],
-    ["delete","Delete Log","Permanently remove a log.","trash"],
-    ["reset","Reset Previous Punishments Count","Start counting from zero without clearing history.","reset"],
-    ["hide","Hide Log","Hide or reveal records and see hidden entries.","eye"],
-    ["deleteAction","Delete Action","Remove a previous count reset.","undo"],
-    ["shifts","Manage Shifts","End active dashboard shifts for other staff.","clock"]
+    ["warn","Warnings","Record a warning.","warn"],
+    ["kick","Kicks","Record a removal from the server.","kick"],
+    ["ban","Bans","Record a ban or close a ban alert.","ban"],
+    ["bolo","Ban alerts","Flag a player for review (BOLO).","flag"],
+    ["note","Player notes","Add staff notes to a player’s history.","note"],
+    ["admin","Full panel access","Grants all panel permissions, including deletion.","shield"],
+    ["edit","Edit details","Change the reason on a log.","edit"],
+    ["delete","Delete records","Permanently remove a log.","trash"],
+    ["reset","Reset counts","Start counting from zero without clearing history.","reset"],
+    ["hide","Record visibility","Hide or reveal records and see hidden entries.","eye"],
+    ["deleteAction","Undo count resets","Remove a previous count reset.","undo"],
+    ["shifts","Team shifts","End active dashboard shifts for other staff.","clock"]
   ];
   const types = {warn:"Warning",kick:"Kick",ban:"Ban",bolo:"Ban BOLO",note:"Note",reset:"Count reset"};
   const paths = {
@@ -73,7 +73,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     submitDialog=handler;
     dialog.innerHTML='<form><header><h2 id="mpDialogTitle">'+title+'</h2>'+tool("cancel","Close","close")+'</header>'+
       '<div class="mp-body">'+content+'<small id="mpError" role="alert"></small></div>'+
-      (submit?'<footer>'+btn("cancel","Cancel")+'<button class="mint" type="submit">'+submit+'</button></footer>':'')+'</form>';
+      (submit?'<footer>'+btn("cancel","Cancel")+'<button class="mp-primary" type="submit">'+submit+'</button></footer>':'')+'</form>';
     if (!dialog.open) dialog.showModal();
     $(".mp-body").scrollTop=0;
     dialog.querySelector("input,textarea,button[type=submit]")?.focus();
@@ -89,44 +89,94 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     } catch (err) { fail(err); }
     finally { e.submitter.disabled=false; }
   });
+  // Role directory and editor share a page so managers can see which role they're changing.
+  const groups = [
+    ["Record events","note",["warn","kick","ban","bolo","note"]],
+    ["Maintain history","edit",["edit","hide","reset","delete","deleteAction"]],
+    ["Staff controls","shield",["shifts","admin"]]
+  ];
+  const actions = Object.fromEntries(permissions.map(([id,...meta])=>[id,meta]));
+  const search = (id,label) => '<label class="mp-find">'+icon("search")+'<input type="search" id="'+id+'" aria-label="'+label+'" placeholder="'+label+'"></label>';
+  const heading = (title,controls) => '<div class="mp-pagehead"><div><div class="mp-kicker">'+icon("shield")+esc(access().guildName)+'</div><h1>'+title+'</h1></div><div class="mp-tools">'+controls+'</div></div>';
+  let selectedRole=null, dirty=false;
   function renderRoles() {
     const q=$("#mpFilter").value.trim().toLowerCase();
-    const rows=roleData.roles.filter(r=>r.name.toLowerCase().includes(q));
-    $("#mpRoleList").innerHTML=rows.map(r=>{
-      const link=roleData.choices.find(c=>c.id===r.discord_id);
+    const items=roleData.roles.map(r=>({role:r,link:roleData.choices.find(c=>c.id===r.discord_id)}))
+      .filter(({role,link})=>(role.name+" "+(link?.name||"")).toLowerCase().includes(q));
+    $("#mpRoleCount").textContent=roleData.roles.length;
+    $("#mpRoleList").innerHTML=items.map(({role:r,link})=>{
       const desc=r.discord_id ? link ? "@"+link.name : "Link unavailable" : "Unlinked";
-      const count=r.permissions.includes("admin")?"All panel permissions":r.permissions.length+" permissions";
-      return '<div class="mp-role" data-id="'+esc(r.id)+'">'+colorName(r)+'<small>'+esc(desc)+'</small><small>'+count+'</small><div class="mp-tools">'+
-        tool("roleEdit","Edit role","edit")+tool("roleDelete","Delete role","trash")+'</div></div>';
-    }).join("") || (q ? empty("search","No matching roles") : empty("key","No roles here yet","Create a role to set staff permissions.")+btn("roleNew",icon("plus")+"Create Role","mint"));
-    $("#mpNew").hidden=!roleData.roles.length;
+      return btn("roleEdit",colorName(r)+'<small>'+esc(desc)+'</small>',"mp-role",
+        'data-id="'+esc(r.id)+'" aria-pressed="'+(selectedRole===r.id)+'"');
+    }).join("") || (q ? empty("search","No matches") : '<p class="mp-hint">Saved roles will appear here. Choose a color and select the permissions for your first role.</p>');
   }
   async function loadRoles() {
-    roles.innerHTML='<h1>Roles</h1><p>Configure staff roles and permissions</p><article class="mp-box">'+
-      '<div class="mp-between"><div><h2>Server Roles</h2><p>Create and manage roles for your server members.</p></div>'+
-      btn("roleNew",icon("plus")+"Create Role","mint",'id="mpNew" hidden')+'</div>'+
-      '<input id="mpFilter" type="search" aria-label="Search roles" placeholder="Search roles"><div id="mpRoleList" aria-live="polite">Loading roles…</div></article>';
+    roles.innerHTML=heading("Staff roles",btn("roleNew",icon("plus")+"New role","mp-primary","disabled"))+
+      '<div class="mp-role-layout"><aside class="mp-directory"><div class="mp-between"><h2>Directory</h2><span id="mpRoleCount" class="mp-total"></span></div>'+
+      search("mpFilter","Filter roles")+'<div id="mpRoleList">Loading roles…</div></aside>'+
+      '<div id="mpEditor"></div></div>';
     roleData=await api("roles");
-    renderRoles();
     $("#mpFilter").oninput=renderRoles;
+    roles.querySelector('[data-mp="roleNew"]').disabled=false;
+    roleForm(roleData.roles[0]);
   }
-  function roleForm(r={permissions:[],color:"#48b68b"}) {
+  function changeRole(role) {
+    if (dirty && !window.confirm("Discard your unsaved role changes?")) return;
+    roleForm(role);
+    $("#mpEditor").scrollIntoView({block:"nearest"});
+    if (!role) $("#mpEditor input[name=name]").focus();
+  }
+  function roleForm(r={permissions:[],color:"#c7f56f"}) {
+    dirty=false;
+    selectedRole=r.id||null;
+    renderRoles();
     const taken=roleData.roles.filter(item=>item.id!==r.id).map(item=>item.discord_id);
     const choices=roleData.choices.filter(c=>!taken.includes(c.id));
     const links=choices.map(c=>'<option value="'+esc(c.id)+'" '+(r.discord_id===c.id?"selected":"")+'>'+esc(c.name)+'</option>').join("");
-    const toggles=permissions.map(([id,name,desc,key])=>
-      '<label class="mp-grant">'+icon(key)+'<span><strong>'+name+'</strong><small>'+desc+'</small></span>'+
-      '<input type="checkbox" role="switch" name="permissions" value="'+id+'" '+(r.permissions.includes(id)?"checked":"")+' aria-label="'+name+'"></label>').join("");
-    modal(r.id?"Edit Role":"Create Role",
-      field("Name",'<input required name="name" maxlength="48" value="'+esc(r.name)+'" placeholder="Moderator">')+
+    const missing=r.discord_id && !choices.some(c=>c.id===r.discord_id);
+    const rows=groups.map(([title,key,ids])=>
+      '<fieldset><legend>'+icon(key)+title+'</legend><div class="mp-checks">'+ids.map(id=>{
+        const [name,desc]=actions[id];
+        return '<label class="mp-permission"><input type="checkbox" name="permissions" value="'+id+'" '+
+          (r.permissions.includes(id)?"checked":"")+'><span><strong>'+name+'</strong><small>'+desc+'</small></span></label>';
+      }).join("")+'</div></fieldset>').join("");
+    $("#mpEditor").innerHTML='<form id="mpRoleForm"><div class="mp-between"><h2>'+(r.id?"Edit role":"New role")+'</h2>'+
+      '<div id="mpSample"></div></div><div class="mp-fields">'+
+      field("Role name",'<input required name="name" maxlength="48" value="'+esc(r.name)+'" placeholder="Night supervisor">')+
       field("Color",'<input name="color" type="color" value="'+esc(r.color)+'">')+
-      field("Linked Discord Role",'<select name="discord_id"><option value="">Unlinked</option>'+links+'</select>',false)+
-      '<small>Choose a staff-only role. Every holder of a linked role with permissions can read staff logs and use shifts. Unlinked roles grant no access.</small>'+
-      '<h3>Permissions</h3><small>These switches add panel permissions. Live ER:LC commands and existing Discord permissions stay separate.</small>'+
-      '<div class="mp-grants">'+toggles+'</div>',r.id?"Save Changes":icon("plus")+"Create Role",async data=>{
-        roleData=await api("roles",{action:"save",id:r.id,...Object.fromEntries(data),permissions:data.getAll("permissions")});
-        $("#mpFilter").value=""; renderRoles();toast("Role saved.","success");
-      });
+      field("Discord role",'<select name="discord_id"><option value="">Leave unlinked</option>'+links+'</select>',false)+'</div>'+
+      (missing?'<p class="mp-warning">The linked Discord role is unavailable. Saving will remove the link unless you select another role.</p>':"")+
+      '<p class="mp-hint">Link a staff role to give its members the selected permissions. Any permission includes viewing records and using shifts. Live ER:LC commands use separate permissions.</p>'+
+      '<div class="mp-acl">'+rows+'</div><div class="mp-save"><strong id="mpSummary"></strong>'+
+      '<div class="mp-tools">'+(r.id?btn("roleDelete",icon("trash")+"Delete","mp-danger"):"")+
+      btn("discard","Cancel","mp-quiet")+'<button type="submit" class="mp-primary">'+(r.id?"Save changes":"Save role")+'</button></div></div></form>';
+    const form=$("#mpRoleForm");
+    const preview=()=>{
+      const values=new FormData(form);
+      const chosen=values.getAll("permissions");
+      $("#mpSample").innerHTML=colorName({name:values.get("name").trim()||"Preview",color:values.get("color")});
+      $("#mpSummary").textContent=(chosen.includes("admin")?"All panel permissions":chosen.length+" of "+permissions.length+" permissions")+
+        (values.get("discord_id")?"":" · Unlinked");
+    };
+    form.oninput=()=>{dirty=true;preview();};
+    preview();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const data=new FormData(form), name=data.get("name").trim();
+      const save=form.querySelector("[type=submit]");
+      if (save.disabled) return;
+      if (!name) return form.elements.namedItem("name").focus();
+      const lock=roles.querySelectorAll("button,input,select");
+      lock.forEach(el=>el.disabled=true);
+      try {
+        roleData=await api("roles",{action:"save",id:r.id,name,color:data.get("color"),
+          discord_id:data.get("discord_id"),permissions:data.getAll("permissions")});
+        $("#mpFilter").value="";
+        roleForm(roleData.roles.find(item=>r.id?item.id===r.id:item.name===name));
+        toast("Staff role saved.","success");
+      } catch(err) {fail(err);}
+      finally {lock.forEach(el=>el.disabled=false);}
+    };
   }
 
   const elapsed = ms => {
@@ -144,33 +194,49 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     shift=data;drift=data.now-Date.now();
     const m=shift.mine, online=data.staff.filter(p=>p.started && !p.paused);
     const leave=m.leave_until>data.now;
-    $("#mpDuty").innerHTML='<div class="mp-between"><span class="mp-status '+(m.started&&!m.paused?"on":"")+'">'+
-      (m.paused?"On break":m.started?"On shift":leave?"On leave":"Off duty")+'</span><small>'+(m.started?"This shift":"Total worked")+
-      '</small></div><strong id="mpTime"></strong><div class="mp-row">'+
-      (m.started ? btn(m.paused?"resume":"break",m.paused?"Resume":"Start Break","amber")+btn("end","End Shift","red"):
-        btn("start","Start Shift","mint"))+'</div>'+
-      (leave?'<small>Leave until '+esc(date(m.leave_until))+'</small>':"");
+    $("#mpDuty").innerHTML='<div class="mp-clock">'+icon("clock")+'<div><small>'+
+      (m.paused?"Break":m.started?"On duty":leave?"On leave":"Off duty")+' · '+(m.started?"Current shift":"Total time")+
+      '</small><strong id="mpTime"></strong></div></div><div class="mp-tools">'+
+      (m.started?btn(m.paused?"resume":"break",m.paused?"Resume":"Take a break")+btn("end","End shift","mp-danger"):
+        btn("start","Start shift","mp-light"))+
+      btn("leave",icon("calendar")+(leave?"End leave":"Leave"),"mp-quiet")+'</div>'+
+      (leave?'<small>Back '+esc(date(m.leave_until))+'</small>':"");
     clock();
-    $("#mpOnline").innerHTML='<div class="mp-between"><h3>Staff online</h3><span class="mp-count">'+online.length+'</span></div>'+
-      (data.staff.length?data.staff.map(p=>'<div class="mp-person">'+badge(p.name)+'<span>'+esc(p.name)+'<small>'+
+    $("#mpOnlineCount").textContent=online.length+" on duty";
+    $("#mpOnline").innerHTML=data.staff.map(p=>'<div class="mp-person">'+badge(p.name)+'<span>'+esc(p.name)+'<small>'+
       (p.paused?"On break":p.started?"On shift":"On leave")+'</small></span>'+
-      (can("shifts") && p.started && p.member!==access().user.id?btn("force","End","compact",'data-member="'+esc(p.member)+'"'):"")+'</div>').join(""):
-      '<small>No active shifts</small>');
+      (can("shifts") && p.started && p.member!==access().user.id?btn("force","End","compact",'data-member="'+esc(p.member)+'"'):"")+'</div>').join("")||
+      '<small>No one is on shift or on leave.</small>';
+  }
+  function composer(open) {
+    $("#mpLogForm").hidden=!open;
+    $("#mpOpen").hidden=open;
+    if (open) {
+      $("#mpUser").select();
+      $("#mpLogForm").scrollIntoView({block:"nearest"});
+    } else {
+      $("#mpLogForm").reset();
+      choose(null);
+      $("#mpOpen").focus();
+    }
   }
   function choose(user) {
-    target=user;lookup++;clearTimeout(searchDelay);
+    target=user;lookup++;clearTimeout(searchDelay);suggestions=[];
     $("#mpResults").replaceChildren();
     $("#mpUser").value=user?.name||"";
     $("#mpSearch").value="";
     $("#mpSelected").innerHTML=user?'<div class="mp-person">'+badge(user.name)+'<span>'+esc(user.name)+'<small>'+esc(user.id)+'</small></span>'+
-      tool("copy","Copy Roblox ID")+'</div><a href="https://www.roblox.com/users/'+encodeURIComponent(user.id)+'/profile" target="_blank" rel="noopener noreferrer">Roblox profile ↗</a>'+
-      (can("reset")?btn("reset","Reset previous count","compact"):""):"";
-    $("#mpPalette").innerHTML=user?icon("user")+"User panel for "+esc(user.name)+"<kbd>Esc</kbd>":icon("cmd")+"Command Palette<kbd>/</kbd>";
-    $("#mpExit").hidden=!user;
-    $("#mpLogsTitle").textContent=user?user.name+"’s Logs":"Punishment Logs";
-    $("#mpSearch").hidden=!!user;
+      tool("copy","Copy Roblox ID")+'</div><div class="mp-tools"><a href="https://www.roblox.com/users/'+encodeURIComponent(user.id)+'/profile" target="_blank" rel="noopener noreferrer">Profile ↗</a>'+
+      (can("reset")?btn("reset","Reset count","mp-quiet"):"")+"</div>":"";
+    $("#mpLogsTitle").textContent=user?user.name+" · history":"Case history";
+    $("#mpSearch").closest("label").hidden=!!user;
     $("#mpLogForm button[type=submit]").disabled=!user;
-    if (user) $("#mpKind")?.focus();
+    if (user) {
+      $("#mpLogForm").hidden=false;
+      $("#mpOpen").hidden=true;
+      ($("#mpKind input:checked")||$("#mpKind input")||$("#mpUser")).focus();
+      $("#mpLogForm").scrollIntoView({block:"nearest"});
+    }
     logs().catch(fail);
   }
   function suggest() {
@@ -196,11 +262,13 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
       (can("edit")&&r.kind!=="reset"?tool("edit","Edit log"):"")+
       (can("hide")?tool("hide",r.hidden?"Show log":"Hide log","eye"):"")+
       (can(r.kind==="reset"?"deleteAction":"delete")?tool("delete","Delete record","trash"):"");
-    return '<article class="mp-record" data-log="'+r.id+'"><div class="mp-person">'+badge(r.author)+'<span>'+esc(r.author)+
-      '<small>'+esc(date(r.created))+(r.edited?" · Edited":"")+'</small></span></div><strong class="mp-kind '+r.kind+'">'+types[r.kind]+
-      (r.completed_at?" · Completed":"")+(r.hidden?" · Hidden":"")+'</strong><div>User '+btn("focus",esc(r.username),"plain")+
-      '</div><div>Roblox Player ID '+esc(r.target)+tool("copy","Copy Roblox ID")+'</div><div class="mp-reason">Reason · '+
-      esc(r.reason)+'</div><div>Previous Punishments · '+r.previous+'</div>'+(ctl?'<div class="mp-tools">'+ctl+'</div>':"")+'</article>';
+    const mark=actions[r.kind]?.[2]||"note";
+    return '<article class="mp-record" data-log="'+r.id+'"><div class="mp-stamp '+esc(r.kind)+'">'+icon(mark)+'</div>'+
+      '<div class="mp-case"><div class="mp-casehead">'+btn("focus",esc(r.username),"plain")+'<strong class="mp-type '+esc(r.kind)+'">'+esc(types[r.kind])+
+      (r.completed_at?" · Closed":"")+(r.hidden?" · Hidden":"")+'</strong><small>Case #'+esc(r.id)+'</small></div>'+
+      '<p class="mp-reason">'+esc(r.reason)+'</p><div class="mp-byline"><span>'+esc(r.author)+' · '+esc(date(r.created))+
+      (r.edited?" · Edited":"")+'</span><span>Roblox ID '+esc(r.target)+tool("copy","Copy Roblox ID")+'</span><span>'+esc(r.previous)+
+      ' prior</span></div></div>'+(ctl?'<div class="mp-tools">'+ctl+'</div>':"")+'</article>';
   }
   async function logs(more=false,quiet=false) {
     const n=++seq;
@@ -212,11 +280,11 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     const result=await api("logs?"+params);
     if (n!==seq) return;
     records=more?records.concat(result.logs):result.logs;
-    list.innerHTML=records.map(record).join("")||empty("note",params.get("q")||target?"No logs found":"No logs yet");
+    list.innerHTML=records.map(record).join("")||empty("note",params.get("q")||target?"No matching records":"No cases recorded",params.get("q")||target?"":"Staff records for this server will appear here.");
     $("#mpMore").hidden=!result.more;
   }
   function edit(r) {
-    modal("Edit Log",field("Reason",'<textarea name="reason" required maxlength="512">'+esc(r.reason)+'</textarea>'),"Save Changes",async data=>{
+    modal("Edit details",field("Reason",'<textarea name="reason" required maxlength="512">'+esc(r.reason)+'</textarea>'),"Save Changes",async data=>{
       await api("logs",{action:"edit",id:r.id,reason:data.get("reason")});
       last=null;
       await logs();
@@ -229,36 +297,44 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     submit.disabled=true;
     const player=target;
     try {
-      const result=await api("logs",{action:"create",target:player.id,kind:$("#mpKind").value,reason:$("#mpReason").value});
+      const result=await api("logs",{action:"create",target:player.id,kind:$("#mpKind input:checked").value,reason:$("#mpReason").value});
       last=result.log;
-      if (target===player) {$("#mpReason").value="";$("#mpKind").value="";}
-      toast(can("edit")?"Log created. Press Ctrl+Z to edit.":"Log created.","success");
+      if (target===player) {
+        $("#mpReason").value="";
+        const picked=$("#mpKind input:checked");
+        if (picked) picked.checked=false;
+      }
+      toast(can("edit")?"Record saved. Press Ctrl+Z to edit.":"Record saved.","success");
       await logs();
     } catch (err) {fail(err);}
     finally {submit.disabled=!target;}
   }
   function renderPanel() {
     const a=access(), opts=Object.keys(types).filter(k=>k!=="reset" && can(k));
-    panel.innerHTML='<header>'+btn("palette",icon("cmd")+"Command Palette<kbd>/</kbd>","","id=mpPalette")+'</header>'+
-      '<div class="mp-grid"><section><div id="mpSelected"></div><div class="mp-person">'+badge(a.user.name)+
-      '<span><h2>'+esc(a.user.name)+' 👋</h2><small>'+esc(a.guildName)+'</small></span></div>'+
-      (a.panel?.roles||[]).map(colorName).join("")+
-      '<div id="mpDuty">Loading shift…</div><div class="mp-shortcuts">'+btn("leave",icon("calendar")+"Manage LOA","mint")+
-      (!$("#panelLive").hidden?btn("actions",icon("bolt")+"Actions","blue"):"")+
-      (a.canConfigureSessions?btn("session",icon("calendar")+"Manage Session","orange"):"")+
-      (a.canManageSettings?btn("roles",icon("shield")+"Roles"):"")+'</div><div id="mpOnline"></div></section>'+
-      '<section><h2>Create New Log</h2><form id="mpLogForm" autocomplete="off">'+
-      field("User",'<input id="mpUser" placeholder="Enter username (Ctrl+I)" aria-controls="mpResults" maxlength="20" required>')+
-      '<div id="mpResults" aria-live="polite"></div>'+
-      (opts.length?field("Type",'<select id="mpKind" required><option value="" disabled selected>Select log type</option>'+
-        opts.map(k=>'<option value="'+k+'">'+types[k]+'</option>').join("")+'</select>')+
-        field("Reason",'<textarea id="mpReason" required maxlength="512" placeholder="e.g. Fail Roleplay"></textarea>')+
-        '<button type="submit" class="mint" disabled>Create Log</button><small>Staff records only. No live command is sent.</small>':
-        '<small>Your panel role can review logs but cannot create them.</small><button type="submit" hidden disabled></button>')+
-      '</form>'+btn("exit","Exit user panel","","id=mpExit hidden")+'</section>'+
-      '<section><div class="mp-between"><h2 id="mpLogsTitle">Punishment Logs</h2>'+tool("refresh","Refresh logs","reset")+'</div>'+
-      '<input type="search" id="mpSearch" placeholder="Search username (Ctrl+F)" aria-label="Search logs by username or ID">'+
-      '<div id="mpLogList"></div>'+btn("more","Load more","","id=mpMore hidden")+'</section></div>';
+    const links=(a.canConfigureSessions?btn("session",icon("calendar")+"Sessions","mp-quiet"):"")+
+      (a.canManageSettings?btn("roles",icon("key")+"Staff roles","mp-quiet"):"");
+    const options=opts.map(k=>'<label class="mp-choice"><input type="radio" name="kind" required value="'+k+'"><span>'+
+      icon(actions[k][2])+types[k]+'</span></label>').join("");
+    panel.innerHTML=heading("Moderation",btn("palette",icon("cmd")+"Shortcuts<kbd>/</kbd>","mp-quiet")+
+      (!$("#panelLive").hidden?btn("actions",icon("bolt")+"Live controls"):""))+
+      '<div class="mp-shift"><div class="mp-person">'+badge(a.user.name)+'<span>'+esc(a.user.name)+
+      '<small>'+((a.panel?.roles||[]).map(colorName).join("")||"Staff")+'</small></span></div>'+
+      '<div id="mpDuty">Loading shift…</div></div>'+
+      '<div class="mp-between mp-subnav"><button type="button" class="mp-quiet" data-mp="team" aria-controls="mpOnline" aria-expanded="false">'+
+      icon("user")+'Team <span id="mpOnlineCount"></span><span class="mp-chevron" aria-hidden="true">⌄</span></button>'+
+      '<div class="mp-tools">'+links+'</div></div><div id="mpOnline" hidden></div>'+
+      '<div class="mp-journal"><div class="mp-toolbar"><h2 id="mpLogsTitle">Case history</h2>'+tool("refresh","Refresh records","reset")+
+      search("mpSearch","Search name or Roblox ID")+
+      btn("user",icon(opts.length?"plus":"search")+(opts.length?"New record":"Find player"),"mp-primary",'id="mpOpen" aria-controls="mpLogForm"')+'</div>'+
+      '<form id="mpLogForm" autocomplete="off" hidden><div class="mp-between"><h3>'+(opts.length?"Add a staff record":"Find a player")+
+      '</h3>'+tool("exit","Close player details","close")+'</div><div class="mp-entry"><div>'+
+      field("Roblox player",'<input id="mpUser" placeholder="Username or ID" aria-controls="mpResults" maxlength="20" required>')+
+      '<div id="mpResults" aria-live="polite"></div><div id="mpSelected"></div></div>'+
+      (opts.length?'<div class="mp-write"><fieldset id="mpKind"><legend>Record type</legend>'+options+'</fieldset>'+
+        field("Details",'<textarea id="mpReason" required maxlength="512" placeholder="What happened?"></textarea>')+
+        '<div class="mp-between"><small>Saving adds a staff record only.</small><button type="submit" class="mp-primary" disabled>Save record</button></div></div>':
+        '<small>Select a player to review their records.</small><button type="submit" hidden disabled></button>')+
+      '</div></form><div id="mpLogList"></div>'+btn("more","Show earlier records","","id=mpMore hidden")+'</div>';
     $("#mpUser").oninput=suggest;
     $("#mpUser").onkeydown=e=>{
       if (e.key==="Enter" && !target) {
@@ -281,34 +357,48 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
 
   function palette() {
     const commands=[
-      ["user","Find a player","Ctrl+I"],["search","Search logs","Ctrl+F"],
+      ["user","Open player lookup","Ctrl+I"],["search","Search case history","Ctrl+F"],
       [shift?.mine.started?"end":"start",shift?.mine.started?"End shift":"Start shift",shift?.mine.started?"Ctrl+E":"Ctrl+S"],
       ["leave","Manage leave",""]
     ];
     if (!$("#panelLive").hidden) commands.push(["actions","Live actions",""]);
     if (access().canManageSettings) commands.push(["roles","Roles",""]);
     if (access().canConfigureSessions) commands.push(["session","Manage session",""]);
-    modal("Command Palette",'<input type="search" aria-label="Find a command" placeholder="Find a command">'+
+    modal("Shortcuts",'<input type="search" aria-label="Find a command" placeholder="Find a command">'+
       commands.map(([key,label,k])=>btn(key,label+(k?"<kbd>"+k+"</kbd>":""),"mp-command")).join(""));
     dialog.querySelector("input").oninput=e=>dialog.querySelectorAll(".mp-command").forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
   }
   async function act(button) {
     const key=button.dataset.mp;
     if (button.classList.contains("mp-command") || key==="cancel") dialog.close();
-    if (key==="roleNew") return roleForm();
-    if (key==="roleEdit" || key==="roleDelete") {
-      const r=roleData.roles.find(r=>r.id===button.closest("[data-id]").dataset.id);
-      if (key==="roleEdit") return roleForm(r);
-      return modal("Delete Role","<p>Remove "+esc(r.name)+" and its panel permissions? The Discord role stays in place.</p>","Delete Role",async()=>{
-        roleData=await api("roles",{action:"delete",id:r.id});renderRoles();
+    if (key==="roleNew") return changeRole();
+    if (key==="roleEdit") {
+      const match=roleData.roles.find(r=>r.id===button.dataset.id);
+      if (match && selectedRole!==match.id) changeRole(match);
+      return;
+    }
+    if (key==="discard") {
+      roleForm(roleData.roles.find(r=>r.id===selectedRole)||roleData.roles[0]);return;
+    }
+    if (key==="roleDelete") {
+      const r=roleData.roles.find(r=>r.id===selectedRole);
+      return modal("Remove staff role","<p>Remove "+esc(r.name)+" and its panel permissions? The Discord role stays in place.</p>","Remove role",async()=>{
+        roleData=await api("roles",{action:"delete",id:r.id});
+        $("#mpFilter").value="";roleForm(roleData.roles[0]);toast("Staff role removed.");
       });
     }
     const row=records.find(r=>r.id===Number(button.closest("[data-log]")?.dataset.log));
     switch(key) {
-      case "palette": return target?choose(null):palette();
-      case "user": return $("#mpUser").select();
+      case "palette": return palette();
+      case "team": {
+        const list=$("#mpOnline");
+        list.hidden=!list.hidden;
+        button.setAttribute("aria-expanded",String(!list.hidden));
+        return;
+      }
+      case "user": return composer(true);
       case "search": if (target) choose(null); return $("#mpSearch").focus();
-      case "exit": return choose(null);
+      case "exit": return composer(false);
       case "focus": return choose({id:row.target,name:row.username});
       case "choose": return choose(suggestions[Number(button.dataset.index)]);
       case "edit": return edit(row);
@@ -319,7 +409,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
         return toast("Roblox ID copied.","success");
       case "hide": case "complete": case "delete": case "reset": {
         const labels={hide:row?.hidden?"Reveal log":"Hide log",complete:"Complete Ban BOLO",delete:"Delete record",reset:"Reset previous count"};
-        const info={hide:"Only staff with Hide Log can see hidden entries.",complete:"Marks this record complete. No ER:LC ban will be issued.",
+        const info={hide:"Only staff with record visibility permission can see hidden entries.",complete:"Marks this record complete. No ER:LC ban will be issued.",
           delete:"This permanently removes the record.",reset:"Future logs will count punishments from this point on. Existing records stay visible."};
         const id=target?.id;
         return modal(labels[key],"<p>"+esc(row?.username||target?.name)+" · "+info[key]+"</p>",labels[key],async()=>{
@@ -365,7 +455,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     const ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     if (k==="escape") {
       if ($("#mpResults").textContent) {lookup++;clearTimeout(searchDelay);$("#mpResults").replaceChildren();}
-      else if (target) choose(null);
+      else if (!$("#mpLogForm").hidden) composer(false);
       return;
     }
     if (!ctrl && k==="/" && !typing) {e.preventDefault();return palette();}
@@ -373,8 +463,10 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     if (k==="enter" && $("#mpKind")) {e.preventDefault();return $("#mpLogForm button[type=submit]").click();}
     if (k==="z" && last && !typing && can("edit")) {e.preventDefault();return edit(last);}
     if (k==="i" || k==="f") {
-      e.preventDefault();if (k==="f" && target) choose(null);
-      return $(k==="i"?"#mpUser":"#mpSearch").select();
+      e.preventDefault();
+      if (k==="i") return composer(true);
+      if (target) choose(null);
+      return $("#mpSearch").select();
     }
     if (k==="s" || k==="e") {
       e.preventDefault();panel.querySelector('[data-mp="'+(k==="s"?"start":"end")+'"]')?.click();
@@ -385,6 +477,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     clearTimeout(searchDelay);clearTimeout(filterDelay);clearInterval(tick);clearInterval(timer);
     dialog.close();dialog.replaceChildren();panel.replaceChildren();roles.replaceChildren();
     $("#panelLive").open=false;
+    dirty=false;selectedRole=null;
     target=last=shift=roleData=submitDialog=null;records=[];suggestions=[];
   }
   return {clear,show(name){

@@ -108,7 +108,7 @@ function fixture(t) {
       return Response.json([
         {
           guild_id: id, id: id === HOME ? HOME_LOG : OTHER_LOG, name: "private", type: 0,
-          permission_overwrites: [{ id, type: 0, deny: "1024", allow: "0" }, { id: BOT, type: 1, deny: "0", allow: id === HOME ? String(3072n | (1n<<49n)) : "3072" }],
+          permission_overwrites: [{ id, type: 0, deny: "1024", allow: "0" }, { id: BOT, type: 1, deny: "0", allow: "3072" }],
         },
         { guild_id: id, id: PUBLIC, name: "general", type: 0, permission_overwrites: [] },
         ...(id === OTHER ? [{
@@ -275,7 +275,7 @@ test("ER:LC session editor requires a connected guild and admin and rejects mism
   assert.equal((await web(manager,path)).status,403);
   const data={guildId:OTHER,channel:PUBLIC,hosts:[ROLE],ping:"roles",mentions:[ROLE,ROLE],
     format:"text",title:"",message:"{server} is open with {host} at {time}. Code {code}",color:"#ff5577",
-    code:"JOIN",interaction:"button",button:"Count me in",role:""};
+    code:"JOIN",interaction:"button",role:"",poll:{question:"Join?",answers:["Yes","No"],hours:1}};
   for(const change of [{guildId:HOME},{channel:HOME_LOG},{hosts:[HOME]},{role:MANAGER_ROLE},{message:"@everyone"},
     {ping:"here"},{message:"{secret}"},{interaction:"reaction"},{interaction:"wat"},{format:"embed",title:"Hi"}]){
     assert.equal((await web(owner,path,"PUT",{...data,...change})).status,400, JSON.stringify(change));
@@ -441,18 +441,21 @@ test("saved sign-in is origin-bound, outlives only the short token and is revoke
   assert.equal((await cookieRequest("access",cookie)).status,401);
 });
 
-test("session polls are optional, single-post, and validated for the selected channel",async t=>{
+test("session polls are separate from startup and validate reaction permissions",async t=>{
   const {web,session,bridge}=fixture(t), owner=session(OWNER,"a");
   const poll={question:"Can you join?",answers:["Yes","No"],hours:1};
   const data={guildId:HOME,channel:HOME_LOG,hosts:[],format:"text",message:"Session",color:"#123456",
-    ping:"none",interaction:"none",poll};
+    ping:"none",interaction:"button",poll};
   const path="/api/erlc/session?guild_id="+HOME;
   assert.equal((await web(owner,"/api/erlc/key?guild_id="+HOME,"POST",{server_key:"home-key"})).status,200);
-  assert.equal((await web(owner,path,"PUT",{...data,channel:PUBLIC})).status,400);
+  assert.equal((await web(owner,path,"PUT",{...data,channel:PUBLIC,interaction:"reaction",emoji:"✅"})).status,400);
   for(const values of [{hours:0},{answers:["Yes"]},{answers:["Yes","yes "]},{question:"@everyone"},{answers:["Go","{code}"]}])
     assert.equal((await web(owner,path,"PUT",{...data,poll:{...poll,...values}})).status,400);
   const saved=await web(owner,path,"PUT",data);
   assert.deepEqual(saved.body.config?.poll,poll,JSON.stringify(saved.body.error));
   assert.deepEqual((await bridge({action:"settings",guild_id:HOME})).body.session.poll,poll);
-  assert.equal((await web(owner,path,"PUT",{...data,poll:null})).body.config.poll,null);
+  const startupOnly=(await web(owner,path,"PUT",{...data,poll:null})).body.config;
+  assert.equal(startupOnly.poll,null);
+  assert.equal(startupOnly.interaction,"none");
+  assert.equal(startupOnly.role,"");
 });

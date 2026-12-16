@@ -637,7 +637,7 @@ async function erlcRequest(env, guildId, path, options = {}, overrideKey = "") {
 
 function channelBits(guild, channel, member) {
   let bits = guildPermissions(guild, member);
-  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS | (1n<<6n) | (1n<<17n) | (1n<<49n);
+  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS | (1n<<6n) | (1n<<17n);
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   function apply(deny, allow) {
     bits = (bits & ~deny) | allow;
@@ -689,7 +689,7 @@ async function settingsChoices(env, session, forSession = false) {
         const bits = channelBits(guild,c,member);
         if ((bits & (VIEW_CHANNEL|SEND_MESSAGES)) !== (VIEW_CHANNEL|SEND_MESSAGES)) return [];
         return [{...toOption(c), embed:!!(bits & (1n<<14n)), broadcast:!!(bits & (1n<<17n)),
-          poll:!!(bits & (1n<<49n)), react:!!(bits & (1n<<6n)) && !!(bits & (1n<<16n))}];
+          react:!!(bits & (1n<<6n)) && !!(bits & (1n<<16n))}];
       }),
     };
   }
@@ -743,7 +743,8 @@ function cleanSession(body, guildId, choices) {
   if (!channel) bad("Choose a channel you and the bot can see where the bot can post.");
   const format = select(body.format, ["text", "embed"]);
   const ping = select(body.ping, ["none", "roles", "everyone", "here"]);
-  const interaction = select(body.interaction, ["none", "button", "reaction"]);
+  const method = select(body.interaction, ["none", "button", "reaction"]);
+  const interaction = body.poll == null ? "none" : method === "reaction" ? "reaction" : "button";
   const hosts = ids(body.hosts, choices.roles);
   const mentions = ping === "roles" ? ids(body.mentions, choices.roles) : [];
   if (ping === "roles" && !mentions.length) bad("Choose at least one role to notify.");
@@ -761,11 +762,9 @@ function cleanSession(body, guildId, choices) {
   const message = text(body.message, 1200);
   if ((title + message).includes("{code}") && !code) bad("Set a public join code or remove {code}.");
   if (typeof body.color !== "string" || !/^#[a-f0-9]{6}$/i.test(body.color)) bad("Choose an embed color.");
-  const button = interaction === "button" ? text(body.button, 50) : "";
   const emoji = interaction === "reaction" ? select(body.emoji, ["✅","🚓","🗳️","👍","🚦","🙋"]) : "";
   let poll = null;
   if (body.poll != null) {
-    if (!channel.poll) bad("Give the bot Send Polls in the selected channel or turn off the poll.");
     const {question,answers,hours} = body.poll;
     if (!Array.isArray(answers) || answers.length < 2 || answers.length > 6 || ![1,4,8,24].includes(hours))
       bad("Choose a poll duration and enter 2 to 6 answers.");
@@ -775,7 +774,7 @@ function cleanSession(body, guildId, choices) {
     if (/[{}]/.test([poll.question,...options].join(""))) bad("Use plain text in poll questions and answers.");
   }
   return {guildId, channel:channel.id, hosts, format, title, message, color:body.color, code, poll,
-    ping, mentions, interaction, role, button, emoji};
+    ping, mentions, interaction, role, button:interaction==="button"?poll.answers[0]:"", emoji};
 }
 
 async function editSession(request, env) {

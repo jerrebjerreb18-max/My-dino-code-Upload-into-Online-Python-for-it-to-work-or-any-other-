@@ -33,13 +33,17 @@
 .se-post{padding:16px;border-radius:12px;background:#1a1c24;color:#eef1f7;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 #seCard.rich{background:#242730;border-radius:5px;padding:12px 14px;border-left:4px solid}
 #seAudience:not(:empty){color:#b4bdff;margin-bottom:8px}
-#seAction:not(:empty){margin-top:12px;display:inline-block;background:#4752c4;color:white;font-weight:600;padding:5px 12px;border-radius:7px}
+#sePollPreview .se-answer{background:#4752c4;color:white;border:0;text-align:center;font-weight:600}
+.se-grid .se-step,#sePollPreview .se-step{color:var(--pm-lime);font:600 .85rem ui-monospace,monospace}
+#sePollPreview .se-step{margin-bottom:5px}
+.se-grid aside .form-card{max-height:calc(100svh - 36px);overflow-y:auto;scrollbar-width:thin}
+@media(max-width:980px){.se-grid aside .form-card{max-height:none;overflow-y:visible}}
 #seStatus[data-error=true]{color:#ff9090}
 @media(max-width:980px){.se-grid{grid-template-columns:minmax(0,1fr)}.se-grid aside{position:static}}
 </style>
   <link rel="stylesheet" href="site-navigation.css?v=wiki">
   <script src="policy-gate.js?v=wiki"></script>
-<link rel="stylesheet" href="moderation.css?v=1">
+<link rel="stylesheet" href="moderation.css?v=pm2">
 </head>
 <body class="pm-dashboard" data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
   <header class="pm-site-header">
@@ -194,7 +198,7 @@
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="server"><span class="nav-icon">⌁</span>Live server<span class="badge" id="navPlayers">—</span></button>
         <button class="nav-item" data-page="moderation"><span class="nav-icon">◈</span>Moderation</button>
-        <button class="nav-item" data-page="staff-roles" hidden><span class="nav-icon">♙</span>Roles</button>
+        <button class="nav-item" data-page="staff-roles" hidden><span class="nav-icon">♙</span>Staff roles</button>
         <button class="nav-item" data-page="bans"><span class="nav-icon">▤</span>Ban records</button>
         <button class="nav-item" data-page="sessions" id="sessionNav" hidden><span class="nav-icon">◷</span>Sessions</button>
         <button class="nav-item" data-page="commands"><span class="nav-icon">⌘</span>Command library<span class="badge" id="commandCount">—</span></button>
@@ -268,7 +272,7 @@
       <section class="page" id="page-commands" data-title="Command library"><div class="page-head"><div><h1>Command library</h1><p class="sub">Open the tools available to you in this server.</p></div><input class="search" id="commandSearch" aria-label="Find a command" placeholder="Find a command…"></div><div class="library-grid" id="commandLibrary"></div></section>
       <section class="page" id="page-staff-access" data-title="Staff access"><div class="page-head"><div><p class="eyebrow">DISCORD / MODERATOR ACCESS</p><h1>Staff access</h1><p class="sub">Create a join code and review requests from Discord members.</p></div><button class="btn" id="refreshRequests" type="button">↻ Refresh requests</button></div><div class="grid staff-access-grid"><article class="card form-card"><h3>Moderator join code</h3><p>Share it privately. It expires in 7 days, allows up to 50 requests, and still needs your approval.</p><div id="activeCode" class="gate-status">No active code is shown. Create one to invite staff.</div><div class="gate-actions"><button class="btn primary" id="createJoinCode" type="button">Generate code</button><button class="btn danger" id="revokeJoinCode" type="button">Revoke code</button></div><p class="hint">The code is stored as a hash. You can view it only once when it is generated.</p></article><article class="card"><div class="card-title"><h3>Pending requests</h3><span class="request-count" id="requestCount">—</span></div><div id="pendingRequests"><div class="empty">Load requests to review access.</div></div></article><article class="card staff-approved"><div class="card-title"><h3>Approved moderators</h3><span class="muted">Role checks still apply to sensitive actions</span></div><div id="approvedMembers"><div class="empty">Load requests to review approved access.</div></div></article></div></section>
       <section id="page-sessions" class="page" data-title="Sessions">
-        <div class="page-head"><div><h1>Sessions</h1><p class="sub">Set up <strong>/session start</strong> for this Discord server. Changes apply to the next post.</p></div></div>
+        <div class="page-head"><div><h1>Sessions</h1><p class="sub">Choose how hosts collect votes and announce a session for this server.</p></div></div>
         <form id="sessionEditor">
           <div class="se-grid">
             <fieldset disabled id="seFields">
@@ -279,41 +283,42 @@
                 <small>Administrators can always start and end sessions. Choose up to five extra host roles.</small>
               </article>
               <article class="card form-card">
-                <h2>Announcement</h2>
+                <h2>Startup announcement</h2>
                 <label>Format<select id="seFormat"><option value="embed">Discord embed</option><option value="text">Plain text</option></select></label>
                 <div id="seEmbed"><label>Title<input id="seTitle" maxlength="120"></label><label>Accent<input id="seColor" type="color" value="#59b8ff"></label></div>
                 <label>Message<textarea rows="5" id="seMessage" maxlength="1200" required></textarea></label>
                 <div class="se-chips" aria-label="Insert a field"><button type="button">{server}</button><button type="button">{host}</button><button type="button">{time}</button><button type="button">{code}</button></div>
                 <label>Public join code (optional)<input id="seCode" maxlength="20" pattern="[a-zA-Z0-9_\-]{1,20}" autocomplete="off" placeholder="Use {code} to include it in the post"></label>
                 <small>Never enter an API key here.</small>
+                <label>Notify on startup<select id="sePing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
+                <div id="seMentions" class="se-choices" hidden></div>
+                <small id="sePingHint" hidden>The host and bot must both have permission to ping this audience.</small>
               </article>
               <article class="card form-card">
                 <h2>Session poll</h2>
-                <label>Include a poll under the announcement<select id="sePoll"><option value="off">Off</option><option value="on">On</option></select></label>
+                <label>Before startup<select id="sePoll"><option value="on">Collect votes first</option><option value="off">Skip voting</option></select></label>
                 <div id="sePollFields" hidden>
                   <label>Question<input id="seQuestion" maxlength="200"></label>
                   <label>Answers, one per line<textarea id="seAnswers" rows="3" maxlength="336"></textarea></label>
-                  <label>Voting closes after<select id="seHours"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24">24 hours</option></select></label>
-                  <small>Enter 2 to 6 answers, up to 55 characters each. Each member gets one vote. Voting does not sign anyone up or assign a role. Ending the session also closes voting.</small>
+                  <small>Enter 2 to 6 answers, up to 55 characters each. Put the answer that confirms attendance first.</small>
+                  <label>Vote using<select id="seInteraction"><option value="button">Buttons</option><option value="reaction">Reactions</option></select></label>
+                  <label>First reaction<select id="seEmoji"><option>✅</option><option>🚓</option><option>🗳️</option><option>👍</option><option>🚦</option><option>🙋</option></select></label>
+                  <label>Voting window<select id="seHours"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24">24 hours</option></select></label>
+                  <div id="seParticipant"><label>Temporary role for confirmed attendees<select id="seRole"></select></label>
+                    <small>Choose a permission-free role below the bot. It needs Manage Roles and only removes roles it assigned.</small>
+                  </div>
+                  <small>One vote per member. Hosts can close voting early with /session start.</small>
                 </div>
-              </article>
-              <article class="card form-card">
-                <h2>Notifications &amp; signups</h2>
-                <label>Notify<select id="sePing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
-                <div id="seMentions" class="se-choices" hidden></div>
-                <small id="sePingHint" hidden>The host and bot must both have permission to ping this audience.</small>
-                <label>How members join<select id="seInteraction"><option value="button">Button</option><option value="reaction">Reaction</option><option value="none">Announcement only</option></select></label>
-                <label>Button label<input id="seButton" maxlength="50"></label>
-                <label>Reaction<select id="seEmoji"><option>✅</option><option>🚓</option><option>🗳️</option><option>👍</option><option>🚦</option><option>🙋</option></select></label>
-                <div id="seParticipant"><label>Temporary participant role<select id="seRole"></select></label>
-                <small>Choose a permission-free role below the bot. The bot needs Manage Roles and only removes roles it added.</small></div>
               </article>
             </fieldset>
             <aside>
               <article class="card form-card">
                 <p class="eyebrow">DISCORD PREVIEW</p><p id="seDestination"></p>
-                <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div><div id="sePollPreview" hidden></div><span id="seAction"></span></div>
-                <p class="muted">Saving won’t send a message. Hosts can use <strong>/session start</strong> to post, <strong>/session status</strong> to see attendance and <strong>/session end</strong> to close.</p>
+                <div id="sePollPreview" hidden></div>
+                <p class="se-step">/session start</p>
+                <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div></div>
+                <p class="muted" id="seFlow"></p>
+                <small>Saving sends nothing. Use /session status for attendance and /session end to close the poll or session.</small>
                 <div class="hero-actions"><button class="btn primary" type="submit" id="seSave" disabled>Save session</button><button class="btn" type="button" id="seDisable" hidden>Disable new posts</button></div>
                 <p role="status" id="seStatus"></p>
               </article>
@@ -340,6 +345,6 @@
 <aside class="cookie-notice" id="cookie-notice" role="region" aria-label="Cookie and storage choices" aria-describedby="cookie-notice-copy" hidden><div class="cookie-notice-copy"><p class="cookie-notice-kicker">PRIVACY CHOICES</p><p id="cookie-notice-copy">We do not use analytics or advertising trackers. You can choose whether to remember dashboard preferences. Read our <a href="cookies.html">Cookies and browser storage policy</a>.</p></div><div class="cookie-notice-actions"><button class="cookie-button cookie-button-primary" type="button" data-cookie-choice="preferences">Accept preferences</button><button class="cookie-button cookie-button-secondary" type="button" data-cookie-choice="essential">Essential only</button></div></aside>
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
-<script src="moderation.js?v=1" defer></script>
-<script src="dashboard-app.js?v=moderation-1" defer></script>
+<script src="moderation.js?v=pm2" defer></script>
+<script src="dashboard-app.js?v=vote-first-2" defer></script>
 </body></html>

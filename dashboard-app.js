@@ -343,7 +343,7 @@
 
   const se = id => document.getElementById("se"+id);
   const checkIds = name => [...se(name).querySelectorAll(":checked")].map(el=>el.value);
-  const sessionFields = ["Channel","Format","Title","Message","Color","Code","Ping","Interaction","Button","Emoji","Role"];
+  const sessionFields = ["Channel","Format","Title","Message","Color","Code","Ping","Interaction","Emoji","Role"];
   let editingGuild = "", sessionRevision = 0;
   function editorStatus(message,error=false){
     se("Status").textContent=message;
@@ -356,19 +356,24 @@
     se("PollFields").hidden=se("PollPreview").hidden=!poll;
     se("Question").required=se("Answers").required=poll;
     se("PollPreview").replaceChildren();
+    se("Flow").textContent=poll?"Open voting with /session poll. Use /session start when ready to close voting and post the announcement.":"Use /session start to post the announcement directly.";
     if(poll) {
-      for (const [tag,value] of [["strong",se("Question").value],...pollAnswers().map(a=>["div","○ "+a]),["small","Single choice · "+se("Hours").selectedOptions[0].textContent]]) {
-        const node=document.createElement(tag);node.textContent=value;se("PollPreview").append(node);
-      }
+      const row=(tag,value,cls="")=>{
+        const node=document.createElement(tag);node.textContent=value;node.className=cls;se("PollPreview").append(node);
+      };
+      row("p","/session poll","se-step");
+      row("strong",se("Question").value);
+      const answers=pollAnswers().slice(0,6);
+      const emojis=[se("Emoji").value,"2️⃣","3️⃣","4️⃣","5️⃣","6️⃣"];
+      answers.forEach((value,i)=>row("div",method==="reaction"?emojis[i]+"  "+value:value,method==="button"?"se-answer":""));
+      if(answers.length) row("small",answers[0]+" confirms attendance."+(se("Role").value?" A temporary participant role will be added.":""));
+      row("small","One vote · "+se("Hours").selectedOptions[0].textContent);
     }
     se("Embed").hidden=!embed;
     se("Title").required=embed;
     se("Mentions").hidden=notify!=="roles";
     se("PingHint").hidden=notify==="none";
-    se("Button").parentElement.hidden=method!=="button";
-    se("Button").required=method==="button";
     se("Emoji").parentElement.hidden=method!=="reaction";
-    se("Participant").hidden=method==="none";
     const hostNames=[...se("Hosts").querySelectorAll(":checked")].map(c=>c.parentElement.textContent);
     se("HostsSummary").textContent=hostNames.length?"Host roles · "+hostNames.join(", "):"Host roles · Administrators only";
     se("Destination").textContent=se("Channel").selectedOptions[0]?.textContent || "No channel selected";
@@ -378,21 +383,19 @@
     se("Heading").textContent=embed?expand(se("Title").value):"";
     se("Card").classList.toggle("rich",embed);
     se("Card").style.borderColor=se("Color").value;
-    se("Body").textContent=expand(se("Message").value)+(method==="reaction"?"\n\nReact with "+se("Emoji").value+" to join. Remove your reaction to leave.":"")+(method!=="none"&&se("Role").value?"\nJoining adds the participant role until the session ends.":"");
-    se("Action").textContent=method==="button"?se("Button").value:method==="reaction"?se("Emoji").value:"";
+    se("Body").textContent=expand(se("Message").value);
   }
   function showSession(data) {
-    const cfg=data.config || {format:"embed",title:"{server} is open",message:"Join {host} for a new ER:LC session. We start at {time}.",color:"#59b8ff",ping:"none",interaction:"button",button:"Count me in",emoji:"✅"};
+    const cfg=data.config || {format:"embed",title:"{server} is open",message:"Join {host} for a new ER:LC session. We start at {time}.",color:"#59b8ff",ping:"none",interaction:"button",emoji:"✅"};
     se("Channel").replaceChildren(new Option("Choose a Discord channel",""),...data.channels.map(c=>new Option("#"+c.name,c.id)));
     se("Role").replaceChildren(new Option("Track attendance only",""),...data.participants.map(r=>new Option(r.name,r.id)));
     for(const id of sessionFields) {
       const field=se(id);
       field.value=cfg[id.toLowerCase()]||"";
-      if(id==="Button" && !field.value) field.value="Count me in";
       if(id==="Title" && !field.value) field.value="{server} is open";
       if(field.tagName==="SELECT" && field.selectedIndex<0) field.selectedIndex=0;
     }
-    se("Poll").value=cfg.poll?"on":"off";
+    se("Poll").value=(!data.config||cfg.poll)?"on":"off";
     se("Question").value=cfg.poll?.question||"Will you be joining this session?";
     se("Answers").value=(cfg.poll?.answers||["Yes","No"]).join("\n");
     se("Hours").value=String(cfg.poll?.hours||1);
@@ -413,6 +416,7 @@
     const payload={guildId,enabled:operation!=="disable",hosts:checkIds("Hosts"),mentions:checkIds("Mentions")};
     for (const id of sessionFields) payload[id.toLowerCase()]=se(id).value;
     payload.poll=se("Poll").value==="on"?{question:se("Question").value,answers:pollAnswers(),hours:Number(se("Hours").value)}:null;
+    if(!payload.poll) {payload.interaction="none";payload.role="";}
     if(loading) resetSession();
     se("Fields").disabled=se("Save").disabled=se("Disable").disabled=true;
     editorStatus(loading?"Loading session settings…":"Saving…");
@@ -421,7 +425,7 @@
       if(guildId!==activeGuildId || revision!==sessionRevision) return;
       showSession(data);
       editingGuild=guildId;
-      editorStatus(loading?(data.config?"Saved setup loaded.":"Save once to enable hosting."):(data.config?"Saved. Hosts can use /session start in Discord.":"New session posts are disabled."));
+      editorStatus(loading?(data.config?"Saved setup loaded.":"Save once to enable hosting."):(data.config?(data.config.poll?"Saved. Use /session poll first, then /session start.":"Saved. Hosts can use /session start in Discord."):"New session posts are disabled."));
     } catch (error) {
       if(revision===sessionRevision && error.name!=="AbortError") editorStatus(error.message,true);
     } finally {

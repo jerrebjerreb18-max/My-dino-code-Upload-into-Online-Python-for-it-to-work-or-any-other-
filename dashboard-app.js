@@ -361,24 +361,10 @@
     se("Goal").required=auto;
     se("StartLabel").textContent=auto?"Automatic startup":"/session start";
     se("Question").maxLength=auto?200-autoNote().length:200;
-    se("PollFields").hidden=se("PollPreview").hidden=!poll;
+    se("PollFields").hidden=!poll;
     se("Question").required=se("Answers").required=poll;
-    se("PollPreview").replaceChildren();
     se("Flow").textContent=poll?"Open voting with /session poll. Use /session start when ready to close voting and post the announcement.":"Use /session start to post the announcement directly.";
     if(auto) se("Flow").textContent="Open voting with /session poll. The bot posts the startup announcement at "+se("Goal").value+" confirmations. Hosts can still use /session start early.";
-    if(poll) {
-      const row=(tag,value,cls="")=>{
-        const node=document.createElement(tag);node.textContent=value;node.className=cls;se("PollPreview").append(node);
-      };
-      row("p","/session poll","se-step");
-      row("strong",se("Question").value);
-      if(auto) row("small","Automatic startup at "+se("Goal").value+" confirmations.");
-      const answers=pollAnswers().slice(0,6);
-      const emojis=[se("Emoji").value,"2️⃣","3️⃣","4️⃣","5️⃣","6️⃣"];
-      answers.forEach((value,i)=>row("div",method==="reaction"?emojis[i]+"  "+value:value,method==="button"?"se-answer":""));
-      if(answers.length) row("small",answers[0]+" confirms attendance."+(se("Role").value?" A temporary participant role will be added.":""));
-      row("small","One vote · "+se("Hours").selectedOptions[0].textContent);
-    }
     se("Embed").hidden=!embed;
     se("Title").required=embed;
     se("Mentions").hidden=notify!=="roles";

@@ -349,20 +349,30 @@
     se("Status").textContent=message;
     se("Status").dataset.error=String(error);
   }
+  // Keep the setting in the existing guild-scoped question field for Worker compatibility.
+  const goalSuffix=/\n\[Auto-start: ([1-9][0-9]{0,2}) confirmations\]$/;
+  function autoNote(){return "\n[Auto-start: "+Number(se("Goal").value)+" confirmations]";}
   function pollAnswers(){return se("Answers").value.split(/\r?\n/).map(a=>a.trim()).filter(Boolean);}
   function sessionPreview(){
     const embed = se("Format").value==="embed", method=se("Interaction").value, notify=se("Ping").value;
     const poll=se("Poll").value==="on";
+    const auto=poll && se("Auto").value==="on";
+    se("GoalField").hidden=se("Goal").disabled=!auto;
+    se("Goal").required=auto;
+    se("StartLabel").textContent=auto?"Automatic startup":"/session start";
+    se("Question").maxLength=auto?200-autoNote().length:200;
     se("PollFields").hidden=se("PollPreview").hidden=!poll;
     se("Question").required=se("Answers").required=poll;
     se("PollPreview").replaceChildren();
     se("Flow").textContent=poll?"Open voting with /session poll. Use /session start when ready to close voting and post the announcement.":"Use /session start to post the announcement directly.";
+    if(auto) se("Flow").textContent="Open voting with /session poll. The bot posts the startup announcement at "+se("Goal").value+" confirmations. Hosts can still use /session start early.";
     if(poll) {
       const row=(tag,value,cls="")=>{
         const node=document.createElement(tag);node.textContent=value;node.className=cls;se("PollPreview").append(node);
       };
       row("p","/session poll","se-step");
       row("strong",se("Question").value);
+      if(auto) row("small","Automatic startup at "+se("Goal").value+" confirmations.");
       const answers=pollAnswers().slice(0,6);
       const emojis=[se("Emoji").value,"2️⃣","3️⃣","4️⃣","5️⃣","6️⃣"];
       answers.forEach((value,i)=>row("div",method==="reaction"?emojis[i]+"  "+value:value,method==="button"?"se-answer":""));
@@ -396,7 +406,11 @@
       if(field.tagName==="SELECT" && field.selectedIndex<0) field.selectedIndex=0;
     }
     se("Poll").value=(!data.config||cfg.poll)?"on":"off";
-    se("Question").value=cfg.poll?.question||"Will you be joining this session?";
+    const savedQuestion=cfg.poll?.question||"";
+    const goal=savedQuestion.match(goalSuffix);
+    se("Auto").value=goal?"on":"off";
+    se("Goal").value=goal?.[1]||"10";
+    se("Question").value=savedQuestion.replace(goalSuffix,"")||"Will you be joining this session?";
     se("Answers").value=(cfg.poll?.answers||["Yes","No"]).join("\n");
     se("Hours").value=String(cfg.poll?.hours||1);
     for (const id of ["Hosts","Mentions"]) {
@@ -416,6 +430,15 @@
     const payload={guildId,enabled:operation!=="disable",hosts:checkIds("Hosts"),mentions:checkIds("Mentions")};
     for (const id of sessionFields) payload[id.toLowerCase()]=se(id).value;
     payload.poll=se("Poll").value==="on"?{question:se("Question").value,answers:pollAnswers(),hours:Number(se("Hours").value)}:null;
+    if(!loading && payload.enabled && payload.poll) {
+      const q=payload.poll.question.trim();
+      if(!q || goalSuffix.test(q)) return editorStatus("Enter a question and use the automated startup setting for the vote target.",true);
+      if(se("Auto").value==="on"){
+        if(!se("Goal").reportValidity()) return;
+        payload.poll.question=q+autoNote();
+        if(payload.poll.question.length>200) return editorStatus("Shorten the question to leave room for the vote target.",true);
+      }
+    }
     if(!payload.poll) {payload.interaction="none";payload.role="";}
     if(loading) resetSession();
     se("Fields").disabled=se("Save").disabled=se("Disable").disabled=true;
@@ -425,7 +448,7 @@
       if(guildId!==activeGuildId || revision!==sessionRevision) return;
       showSession(data);
       editingGuild=guildId;
-      editorStatus(loading?(data.config?"Saved setup loaded.":"Save once to enable hosting."):(data.config?(data.config.poll?"Saved. Use /session poll first, then /session start.":"Saved. Hosts can use /session start in Discord."):"New session posts are disabled."));
+      editorStatus(loading?(data.config?"Saved setup loaded.":"Save once to enable hosting."):(data.config?(data.config.poll?(se("Auto").value==="on"?"Saved. Open /session poll to start automatically at "+se("Goal").value+" confirmations.":"Saved. Use /session poll first, then /session start."):"Saved. Hosts can use /session start in Discord."):"New session posts are disabled."));
     } catch (error) {
       if(revision===sessionRevision && error.name!=="AbortError") editorStatus(error.message,true);
     } finally {

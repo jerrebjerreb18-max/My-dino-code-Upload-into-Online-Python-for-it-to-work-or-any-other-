@@ -303,6 +303,9 @@
                   <small>Enter 2 to 6 answers, up to 55 characters each. Put the answer that confirms attendance first.</small>
                   <label>Vote using<select id="seInteraction"><option value="button">Buttons</option><option value="reaction">Reactions</option></select></label>
                   <label>First reaction<select id="seEmoji"><option>✅</option><option>🚓</option><option>🗳️</option><option>👍</option><option>🚦</option><option>🙋</option></select></label>
+                  <label>Automated startup<select id="seAuto"><option value="off">Off · Host starts manually</option><option value="on">On · Start at the vote target</option></select></label>
+                  <label id="seGoalField" hidden>Confirmations needed to start<input type="number" id="seGoal" min="1" max="999" step="1" value="10" inputmode="numeric">
+                    <small>Only the first answer counts. Each person counts once. Withdrawn votes do not count.</small></label>
                   <label>Voting window<select id="seHours"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24">24 hours</option></select></label>
                   <div id="seParticipant"><label>Temporary role for confirmed attendees<select id="seRole"></select></label>
                     <small>Choose a permission-free role below the bot. It needs Manage Roles and only removes roles it assigned.</small>
@@ -315,7 +318,7 @@
               <article class="card form-card">
                 <p class="eyebrow">DISCORD PREVIEW</p><p id="seDestination"></p>
                 <div id="sePollPreview" hidden></div>
-                <p class="se-step">/session start</p>
+                <p class="se-step" id="seStartLabel">/session start</p>
                 <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div></div>
                 <p class="muted" id="seFlow"></p>
                 <small>Saving sends nothing. Use /session status for attendance and /session end to close the poll or session.</small>
@@ -346,5 +349,5 @@
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm4" defer></script>
-<script src="dashboard-app.js?v=staff-photo-1" defer></script>
+<script src="dashboard-app.js?v=auto-start-1" defer></script>
 </body></html>

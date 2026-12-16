@@ -60,7 +60,6 @@
 .mp .mp-tools {gap:6px}
 .mp .mp-person>span:nth-child(2) {flex:1;min-width:0;font-weight:620}
 .mp .mp-person small {font-weight:450}
-.mp-avatar {background:#2b415a;color:#d9edff;width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:12px;font-weight:720;font-size:13px}
 .mp .mp-tag {display:inline-flex;gap:7px;align-items:center;font-weight:650;vertical-align:middle;min-width:0;max-width:100%}
 .mp-tag i {display:block;background:var(--role-color);width:10px;height:10px;border-radius:3px;box-shadow:0 0 0 1px #ffffff42;flex:none}
 .mp .mp-empty {padding:clamp(32px,6cqw,72px) 15px;display:grid;justify-items:center;gap:6px;text-align:center}
@@ -72,7 +71,6 @@
   border:1px solid #38526a;border-radius:15px;padding:18px clamp(14px,2.4cqw,28px);gap:18px;
 }
 .mp-shift>.mp-person {flex:1 1 152px}
-.mp-shift .mp-avatar {background:var(--mp-field);color:var(--mp-accent);width:44px;height:44px}
 .mp-shift .mp-tag {margin-right:9px}
 .mp #mpDuty {gap:clamp(12px,2.6cqw,32px);max-width:100%}
 .mp-clock>svg {width:20px;height:20px;color:#a8cdf1}
@@ -119,6 +117,9 @@
 .mp-face img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
 .mp-face.ready img {opacity:1}
 .mp-face.ready span {visibility:hidden}
+#mpOnline .mp-face {width:37px;height:37px}
+#userAvatar {overflow:hidden;flex:none}
+#userAvatar img {display:block;width:100%;height:100%;object-fit:cover}
 .mp .mp-identity {flex:1;min-width:0;display:grid;gap:1px;line-height:1.28}
 .mp .mp-identity strong {font-size:14px;color:var(--mp-fg)}
 .mp .mp-identity small {line-height:1.4;font-weight:500;overflow-wrap:anywhere}

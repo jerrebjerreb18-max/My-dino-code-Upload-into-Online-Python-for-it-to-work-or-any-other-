@@ -675,7 +675,17 @@
         currentAccess.canManageSettings ? "Server manager" :
         currentAccess.canSenior ? "Senior moderator" :
         currentAccess.canModerate ? "Moderator" : panelOnly() ? "Panel staff" : "Read-only access";
-      $("#userAvatar").textContent=(currentAccess.user.name||"PM").slice(0,2).toUpperCase();
+      const avatarSlot=$("#userAvatar");
+      const initials=(currentAccess.user.name||"PM").slice(0,2).toUpperCase();
+      avatarSlot.textContent=initials;
+      if (currentAccess.user.avatar) {
+        const picture=new Image();
+        picture.alt="";
+        picture.referrerPolicy="no-referrer";
+        picture.onerror=()=>{if (picture.parentElement===avatarSlot) avatarSlot.textContent=initials;};
+        avatarSlot.replaceChildren(picture);
+        picture.src=currentAccess.user.avatar;
+      }
       $("#staffAccessNav").hidden=!currentAccess.isOwner || currentAccess.usesJoinCodes===false;
       $("#rolesNav").hidden=!currentAccess.canManageSettings;
       $("#openBotRoles").hidden=!currentAccess.canManageSettings;

@@ -40,7 +40,8 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     cmd:"M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"
   };
   const icon = key => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
-  const badge = name => '<span class="mp-avatar">'+esc(name.slice(0,2).toUpperCase())+'</span>';
+  const badge = (name,src) => '<span class="mp-face" aria-hidden="true"><span>'+esc(name.slice(0,2).toUpperCase())+'</span>'+
+    (src?'<img alt="" decoding="async" referrerpolicy="no-referrer" src="'+esc(src)+'">':"")+'</span>';
   const btn = (act,label,cls="",attrs="") => '<button type="button" class="'+cls+'" data-mp="'+act+'" '+attrs+'>'+label+'</button>';
   const tool = (name,title,key=name) => btn(name,icon(key),"mp-icon",'aria-label="'+title+'" title="'+title+'"');
   const empty = (key,title,desc="") => '<div class="mp-empty">'+icon(key)+'<strong>'+esc(title)+'</strong><small>'+esc(desc)+'</small></div>';
@@ -203,7 +204,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
       (leave?'<small>Back '+esc(date(m.leave_until))+'</small>':"");
     clock();
     $("#mpOnlineCount").textContent=online.length+" on duty";
-    $("#mpOnline").innerHTML=data.staff.map(p=>'<div class="mp-person">'+badge(p.name)+'<span>'+esc(p.name)+'<small>'+
+    $("#mpOnline").innerHTML=data.staff.map(p=>'<div class="mp-person">'+badge(p.name,p.avatar)+'<span>'+esc(p.name)+'<small>'+
       (p.paused?"On break":p.started?"On shift":"On leave")+'</small></span>'+
       (can("shifts") && p.started && p.member!==access().user.id?btn("force","End","compact",'data-member="'+esc(p.member)+'"'):"")+'</div>').join("")||
       '<small>No one is on shift or on leave.</small>';
@@ -253,8 +254,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
   let matches=[], activeIndex=-1, searchStatus="", pickerOpen=false;
   function identity(user) {
     const name=esc(user.name), display=esc(user.displayName||user.name);
-    const photo=user.headshot?'<img alt="" width="44" height="44" decoding="async" referrerpolicy="no-referrer" src="'+esc(user.headshot)+'">':"";
-    return '<span class="mp-face" aria-hidden="true"><span>'+esc(user.name.slice(0,2).toUpperCase())+'</span>'+photo+'</span>'+
+    return badge(user.name,user.headshot)+
       '<span class="mp-identity"><strong><bdi>'+display+'</bdi></strong><small>@'+name+'</small><small class="mp-account">'+esc(user.id)+'</small></span>';
   }
   // Broken or still-moderated thumbnails keep the initials underneath.
@@ -424,7 +424,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
       icon(actions[k][2])+types[k]+'</span></label>').join("");
     panel.innerHTML=heading("Moderation",btn("palette",icon("cmd")+"Shortcuts<kbd>/</kbd>","mp-quiet")+
       (!$("#panelLive").hidden?btn("actions",icon("bolt")+"Live controls"):""))+
-      '<div class="mp-shift"><div class="mp-person">'+badge(a.user.name)+'<span>'+esc(a.user.name)+
+      '<div class="mp-shift"><div class="mp-person">'+badge(a.user.name,a.user.avatar)+'<span>'+esc(a.user.name)+
       '<small>'+((a.panel?.roles||[]).map(colorName).join("")||"Staff")+'</small></span></div>'+
       '<div id="mpDuty">Loading shift…</div></div>'+
       '<div class="mp-between mp-subnav"><button type="button" class="mp-quiet" data-mp="team" aria-controls="mpOnline" aria-expanded="false">'+

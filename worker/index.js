@@ -288,6 +288,16 @@ async function fetchGuild(env, id) {
   return guild;
 }
 
+function discordAvatar(guildId, member) {
+  const {id, avatar, discriminator} = member.user;
+  const cdn = "https://cdn.discordapp.com/";
+  const valid = hash => /^(?:a_)?[a-f0-9]{32}$/i.test(hash);
+  if (valid(member.avatar)) return cdn+"guilds/"+guildId+"/users/"+id+"/avatars/"+member.avatar+".webp?size=128";
+  if (valid(avatar)) return cdn+"avatars/"+id+"/"+avatar+".webp?size=128";
+  const index = Number(discriminator) ? Number(discriminator)%5 : (BigInt(id)>>22n)%6n;
+  return cdn+"embed/avatars/"+index+".png";
+}
+
 async function guildAccess(env, id, userId, userName = "", { dashboard = true } = {}) {
   const [guild, member] = await Promise.all([
     fetchGuild(env, id),
@@ -323,7 +333,8 @@ async function guildAccess(env, id, userId, userName = "", { dashboard = true } 
   const canModerate = canSenior || grants.has("moderate") || (staffRole && (!dashboard || homeApproved));
   const canView = canModerate || grants.has("monitor") || homeApproved;
   return {
-    user: { id: userId, name: String(userName || member.user.global_name || member.user.username || "Discord member") },
+    user: { id: userId, name: String(userName || member.user.global_name || member.user.username || "Discord member"),
+      avatar: discordAvatar(id, member) },
     guild,
     member,
     isHome,

@@ -26,7 +26,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 
 function memoryDatabase() {
   const raw = new DatabaseSync(":memory:");
-  for (const migration of ["0001_initial.sql", "0002_guild_scopes.sql", "0003_site_policy_acceptance.sql", "0004_moderation.sql", "0005_saved_login.sql"]) {
+  for (const migration of ["0001_initial.sql", "0002_guild_scopes.sql", "0003_site_policy_acceptance.sql", "0004_moderation.sql", "0005_saved_login.sql", "0006_shift_avatar.sql"]) {
     raw.exec(readFileSync(new URL("./migrations/" + migration, import.meta.url), "utf8"));
   }
   const prepare = sql => {

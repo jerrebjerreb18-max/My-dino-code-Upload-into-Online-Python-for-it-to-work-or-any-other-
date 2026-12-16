@@ -148,13 +148,22 @@ export function moderation({HttpError, sessionConfig, readJson, json, roster}) {
       } else if (body.action === "resume") {
         await change("breaks=breaks+?-paused,paused=NULL WHERE guild=? AND member=? AND paused IS NOT NULL",now,guild,me);
       } else if (body.action === "end") {
-        await change("worked=worked+MAX(0,COALESCE(paused,?)-started-breaks),paused=NULL,started=NULL,breaks=0 "+
+        await change("worked=worked+MAX(0,COALESCE(paused,?)-started-breaks),paused=NULL,started=NULL,breaks=0,avatar=NULL "+
           "WHERE guild=? AND member=? AND started IS NOT NULL",now,guild,target);
       } else throw new HttpError(400,"Unknown shift action.");
     }
     const rows = (await sql("SELECT * FROM panel_shifts WHERE guild=? AND (member=? OR started IS NOT NULL OR leave_until>?) ORDER BY name",guild,me,now).all()).results;
-    return {now, mine:rows.find(r => r.member === me) || {},staff:rows.filter(r => r.started || r.leave_until>now)
-      .map(({member,name,started,paused,leave_until}) => ({member,name,started,paused,leave_until}))};
+    const mine=rows.find(r => r.member === me);
+    if (mine) {
+      const avatar=mine.started || mine.leave_until>now ? user.avatar : null;
+      if (mine.avatar!==avatar) {
+        await sql("UPDATE panel_shifts SET avatar=? WHERE guild=? AND member=? AND started IS ? AND leave_until IS ?",
+          avatar,guild,me,mine.started,mine.leave_until).run();
+        mine.avatar=avatar;
+      }
+    }
+    return {now, mine:mine || {},staff:rows.filter(r => r.started || r.leave_until>now)
+      .map(({member,name,avatar,started,paused,leave_until}) => ({member,name,avatar,started,paused,leave_until}))};
   }
 
   async function logs(sql, guild, user, can, params, body) {

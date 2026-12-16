@@ -8,11 +8,28 @@
   };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   let sessionToken = "";
+  const cookieSession = "@saved";
+  function markSaved(saved) {
+    document.cookie="pm_signed_in="+(saved?"1":"")+"; Path=/; Max-Age="+(saved?2592000:0)+"; Secure; SameSite=Lax";
+  }
+  async function rememberLogin() {
+    // Keep an opaque, HTTP-only cookie only when the browser returns it on this site.
+    try {
+      const result=await request("/api/session/remember",sessionToken,"POST",{});
+      if (result.saved && (await request("/api/session/saved",cookieSession)).saved) {
+        markSaved(true);
+        sessionToken=cookieSession;
+        sessionStorage.removeItem("pm_discord_session");
+        return;
+      }
+    } catch {}
+    toast("This browser could not save your login. You’re signed in for this tab.");
+  }
   let currentAccess = null;
   let activeGuildId = "";
   const sections = {
     bot: new Set(["bot", "roles", "shifts", "staff-access"]),
-    erlc: new Set(["overview", "server", "moderation", "bans", "commands", "sessions", "connection"]),
+    erlc: new Set(["overview", "server", "moderation", "staff-roles", "bans", "commands", "sessions", "connection"]),
   };
   const initialMode = new URLSearchParams(location.search).get("workspace");
   let dashboardMode = ["bot", "erlc"].includes(initialMode) ? initialMode
@@ -33,13 +50,14 @@
   }
   async function request(path, token = "", method = "GET", body, guildId = activeGuildId) {
     const headers = { Accept: "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    const useCookie = token === cookieSession || path==="/api/session/remember" || path==="/api/logout";
+    if (token && token!==cookieSession) headers.Authorization = "Bearer " + token;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const url = new URL(path, apiBase());
     const apiRoute = url.pathname.startsWith("/api/");
     if (apiRoute && guildId) url.searchParams.set("guild_id", guildId);
     const signal = apiRoute ? workspaceRequests.signal : undefined;
-    const response = await fetch(url.href, { method, mode: "cors", credentials: "omit", cache: "no-store", headers,
+    const response = await fetch(url.href, { method, mode: "cors", credentials: useCookie ? "include" : "omit", cache: "no-store", headers,
       signal,
       body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await response.json().catch(() => ({}));
@@ -150,6 +168,13 @@
     if (url === "/api/command" && options.method === "POST") return callServer("runCommand", sessionToken, JSON.parse(options.body || "{}"));
     throw new Error("Unknown dashboard request.");
   };
+  const panel = window.createModeratorPanel({
+    access: () => currentAccess, toast, esc, showPage,
+    call: (path, body) => request("/api/panel/" + path, sessionToken,
+      body ? "POST" : "GET", body ? {...body, guildId:activeGuildId} : undefined)
+  });
+  const panelOnly = () => !currentAccess?.canView && !!currentAccess?.panel?.permissions.length;
+  const panelAllowed = () => !!(currentAccess?.panel?.permissions.length || currentAccess?.canModerate);
   const commands = [
     {name:"Host a session", cmd:"/session", desc:"Set up /session start, /session status and /session end for this server.", access:"Administrator", page:"sessions", permission:"canConfigureSessions"},
     {name:"Connect ER:LC", cmd:"/server connect", desc:"Connect this server's ER:LC private-server API key.", access:"Manage Server", page:"connection", focus:"#apiServerKey", permission:"canManageSettings"},
@@ -165,12 +190,14 @@
   function showPage(name) {
     const landing = dashboardMode === "bot" ? "bot" : "overview";
     if (!sections[dashboardMode].has(name)) name = landing;
-    if(currentAccess&&((name==="moderation"||name==="bans")&&!currentAccess.canModerate)){name="overview";toast("This page requires the Discord Staff role.","error");}
+    if (name==="staff-roles" && !currentAccess?.canManageSettings) name=landing;
+    if (currentAccess && ((name==="moderation" && !panelAllowed()) || (name==="bans" && !currentAccess.canModerate))){name="overview";toast("This page requires the Discord Staff role.","error");}
     if(currentAccess&&name==="staff-access"&&(!currentAccess.isOwner || currentAccess.usesJoinCodes===false)){name="bot";}
     if(name==="sessions"&&!currentAccess?.canConfigureSessions) name="overview";
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
     if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="bot";toast("Manage Server is required to change this server’s settings.","error");}
-    if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured) {
+    if (panelOnly()) name = "moderation";
+    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles"].includes(name)) {
       name = currentAccess.canManageSettings ? "connection" : "overview";
     }
     $$(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
@@ -178,12 +205,15 @@
     $("#crumbName").textContent=pageTitle(name);
     history.replaceState(null,"","#"+(name==="overview"?"dashboard":name));
     $("#sidebar").classList.remove("open");
+    panel.show(name);
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="sessions") editSession();
     if(name==="roles") loadSettings();
     if(name==="bot" && currentAccess?.canManageSettings) loadBotSettings();
   }
   function showDashboard(mode, wanted) {
+    if (panelOnly()) mode="erlc";
+    $(".dashboard-switch").hidden=panelOnly();
     dashboardMode = mode;
     const locationWithMode = new URL(location.href);
     locationWithMode.searchParams.set("workspace", mode);
@@ -200,8 +230,12 @@
     $("#ownerConnectButton").hidden = !currentAccess.canManageSettings;
     $$("nav [data-page='server'], nav [data-page='moderation'], nav [data-page='bans'], nav [data-page='commands']")
       .forEach(node => node.hidden = !connected || (["moderation", "bans"].includes(node.dataset.page) && !currentAccess.canModerate));
+    $("nav [data-page='moderation']").hidden = !panelAllowed();
+    $("nav [data-page='staff-roles']").hidden = !currentAccess.canManageSettings;
+    if (panelOnly()) $("nav [data-page='overview']").hidden=true;
+    $("#panelLive").hidden = !connected || !currentAccess.canModerate;
     $("#crumbGuild").textContent = mode === "bot" ? "Discord bot" : "ER:LC";
-    $("#sideServerState").textContent = mode === "bot" ? "Discord connected" : connected ? "Checking ER:LC…" : "API key needed";
+    $("#sideServerState").textContent = mode === "bot" ? "Discord connected" : panelOnly() ? "Moderation access" : connected ? "Checking ER:LC…" : "API key needed";
     $("#connectionLabel").textContent = $("#sideServerState").textContent;
     $("#connectionPill").classList.toggle("online", mode === "bot");
     $("#connectionPill").classList.toggle("offline", mode === "erlc" && !connected);
@@ -275,6 +309,7 @@
     const item = commands.find(c => c.cmd === cmd);
     if (!item || !canOpenCommand(item)) return;
     showPage(item.page);
+    if (item.page === "moderation") $("#panelLive").open = true;
     if (item.focus) $(item.focus)?.focus();
   }
   function renderLibrary(query="") {
@@ -314,8 +349,18 @@
     se("Status").textContent=message;
     se("Status").dataset.error=String(error);
   }
+  function pollAnswers(){return se("Answers").value.split(/\r?\n/).map(a=>a.trim()).filter(Boolean);}
   function sessionPreview(){
     const embed = se("Format").value==="embed", method=se("Interaction").value, notify=se("Ping").value;
+    const poll=se("Poll").value==="on";
+    se("PollFields").hidden=se("PollPreview").hidden=!poll;
+    se("Question").required=se("Answers").required=poll;
+    se("PollPreview").replaceChildren();
+    if(poll) {
+      for (const [tag,value] of [["strong",se("Question").value],...pollAnswers().map(a=>["div","○ "+a]),["small","Single choice · "+se("Hours").selectedOptions[0].textContent]]) {
+        const node=document.createElement(tag);node.textContent=value;se("PollPreview").append(node);
+      }
+    }
     se("Embed").hidden=!embed;
     se("Title").required=embed;
     se("Mentions").hidden=notify!=="roles";
@@ -347,6 +392,10 @@
       if(id==="Title" && !field.value) field.value="{server} is open";
       if(field.tagName==="SELECT" && field.selectedIndex<0) field.selectedIndex=0;
     }
+    se("Poll").value=cfg.poll?"on":"off";
+    se("Question").value=cfg.poll?.question||"Will you be joining this session?";
+    se("Answers").value=(cfg.poll?.answers||["Yes","No"]).join("\n");
+    se("Hours").value=String(cfg.poll?.hours||1);
     for (const id of ["Hosts","Mentions"]) {
       se(id).replaceChildren(...data.roles.map(role=>{
         const label=document.createElement("label"), box=document.createElement("input");
@@ -363,6 +412,7 @@
     const revision=++sessionRevision;
     const payload={guildId,enabled:operation!=="disable",hosts:checkIds("Hosts"),mentions:checkIds("Mentions")};
     for (const id of sessionFields) payload[id.toLowerCase()]=se(id).value;
+    payload.poll=se("Poll").value==="on"?{question:se("Question").value,answers:pollAnswers(),hours:Number(se("Hours").value)}:null;
     if(loading) resetSession();
     se("Fields").disabled=se("Save").disabled=se("Disable").disabled=true;
     editorStatus(loading?"Loading session settings…":"Saving…");
@@ -552,6 +602,7 @@
       form.reset();
       form.elements.roblox_id.value = unban.dataset.unbanId;
       showPage("moderation");
+      $("#panelLive").open = true;
       form.elements.reason.focus();
     }
   });
@@ -577,11 +628,14 @@
       if (dashboardMode==="erlc" && location.hash==="#sessions") sessionStorage.setItem("pm_open_sessions","1");
       else sessionStorage.removeItem("pm_open_sessions");
       sessionStorage.setItem("pm_login_flow_started","1");
+      sessionStorage.setItem("pm_remember_choice",$("#rememberLogin").checked?"yes":"no");
+      if (dashboardMode==="erlc" && ["#moderation","#staff-roles"].includes(location.hash)) sessionStorage.setItem("pm_open_panel",location.hash);
       window.location.assign(result.url);
     }catch(error){resetCaptcha("login");button.textContent="Verify to continue with Discord";gateMessage(error.message,true);}
   });
   function displayGate(access,errorMessage=""){
     $("#siteEntryGate").hidden=true;$("#dashboardApp").hidden=true;$("#accessGate").hidden=false;
+    $("#rememberLabel").hidden=Boolean(sessionToken);
     $("#gateSignOut").hidden=!sessionToken;$("#discordSignIn").hidden=Boolean(sessionToken);$("#signInAgreement").hidden=Boolean(sessionToken);
     $("#refreshAccess").hidden=!sessionToken;
     $("#joinCodeInfo").hidden=access?.usesJoinCodes===false;
@@ -605,13 +659,18 @@
       currentAccess=await request("/api/access", sessionToken, "GET", undefined, guildId);
       activeGuildId=String(currentAccess.guildId || guildId || "");
       displayWorkspaces(currentAccess);
-      if(!currentAccess.canView){displayGate(currentAccess);$("#discordSignIn").hidden=true;return;}
+      if(!currentAccess.canView && !panelOnly()){displayGate(currentAccess);$("#discordSignIn").hidden=true;return;}
       $("#siteEntryGate").hidden=true;$("#accessGate").hidden=true;$("#dashboardApp").hidden=false;
+      const accountLink=$(".pm-login");
+      if (accountLink) {
+        accountLink.textContent="My dashboard";
+        accountLink.href="dashboard.html?workspace="+(panelOnly()?"erlc":dashboardMode);
+      }
       $("#currentUserName").textContent=currentAccess.user.name;
       $("#currentUserRole").textContent=currentAccess.isOwner ? "Server owner" :
         currentAccess.canManageSettings ? "Server manager" :
         currentAccess.canSenior ? "Senior moderator" :
-        currentAccess.canModerate ? "Moderator" : "Read-only access";
+        currentAccess.canModerate ? "Moderator" : panelOnly() ? "Panel staff" : "Read-only access";
       $("#userAvatar").textContent=(currentAccess.user.name||"PM").slice(0,2).toUpperCase();
       $("#staffAccessNav").hidden=!currentAccess.isOwner || currentAccess.usesJoinCodes===false;
       $("#rolesNav").hidden=!currentAccess.canManageSettings;
@@ -634,6 +693,11 @@
         displayGate(currentAccess,error.message);
         return;
       }
+      if (error.status===401) {
+        markSaved(false);
+        $("#loginCaptchaMount").hidden=false;
+        $("#joinCaptchaMount").hidden=true;
+      }
       sessionStorage.removeItem("pm_discord_session");sessionToken="";currentAccess=null;displayGate(null,error.message);prepareSignIn();
     }
   }
@@ -642,6 +706,7 @@
       const guildId = picker.value;
       if (!guildId || guildId === activeGuildId) return;
       workspaceRequests.abort();
+      panel.clear();
       sessionRevision++; resetSession();
       workspaceRequests = new AbortController();
       for (const node of $$("[data-workspace-picker]")) node.disabled = true;
@@ -688,13 +753,20 @@
     const returned=fragment.get("pm_session");
     const loginFlow=Boolean(returned&&sessionStorage.getItem("pm_login_flow_started")==="1");
     sessionStorage.removeItem("pm_login_flow_started");
+    const remember=loginFlow && sessionStorage.getItem("pm_remember_choice")==="yes";
+    const panelLink=sessionStorage.getItem("pm_open_panel");
+    sessionStorage.removeItem("pm_remember_choice");
+    sessionStorage.removeItem("pm_open_panel");
     if(returned){
       sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);
       const resumeSessions=loginFlow && dashboardMode==="erlc" && sessionStorage.getItem("pm_open_sessions")==="1";
       sessionStorage.removeItem("pm_open_sessions");
-      history.replaceState(null,"",location.pathname+location.search+(resumeSessions?"#sessions":""));
+      const resumePanel=loginFlow && ["#moderation","#staff-roles"].includes(panelLink)?panelLink:"";
+      history.replaceState(null,"",location.pathname+location.search+(resumeSessions?"#sessions":resumePanel));
+      markSaved(false);
+      if (remember) await rememberLogin();
     }
-    if (!returned) sessionToken=sessionStorage.getItem("pm_discord_session")||"";
+    if (!returned) sessionToken=/(?:^|;\s*)pm_signed_in=1(?:;|$)/.test(document.cookie) ? cookieSession : sessionStorage.getItem("pm_discord_session")||"";
     if(sessionToken&&!loginFlow){showEntryGate();return;}
     await loadDashboardAccess();
   }
@@ -721,7 +793,17 @@
   });
   $("#joinCodeInput").addEventListener("keydown",event=>{if(event.key==="Enter")$("#submitJoinCode").click();});
   $("#refreshAccess").addEventListener("click",()=>loadDashboardAccess());
-  async function signOut(){const token=sessionToken;sessionStorage.removeItem("pm_login_flow_started");sessionStorage.removeItem("pm_discord_session");sessionToken="";currentAccess=null;try{if(token)await callServer("logoutDashboard",token);}catch{}location.hash="";location.reload();}
+  async function signOut(){
+    try {
+      if(sessionToken) await callServer("logoutDashboard",sessionToken);
+    } catch {
+      return toast("Unable to sign out. Reconnect and try again.","error");
+    }
+    markSaved(false);
+    sessionStorage.removeItem("pm_login_flow_started");
+    sessionStorage.removeItem("pm_discord_session");
+    sessionToken="";currentAccess=null;panel.clear();location.hash="";location.reload();
+  }
   $("#gateSignOut").addEventListener("click",signOut);$("#signOutButton").addEventListener("click",signOut);
   async function loadOwnerRequests(){
     if(!currentAccess||!currentAccess.isOwner)return;

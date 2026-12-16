@@ -1,3 +1,4 @@
+import { moderation } from "./moderation.js";
 const DISCORD_API = "https://discord.com/api/v10";
 const ERLC_API = "https://api.erlc.gg";
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -13,6 +14,7 @@ const LOG_CHANNELS = ["shift_logs", "command_logs", "moderation_logs", "chat_log
 const BOT_MODULES = ["leveling", "raidProtection", "shifts", "ticketAI"];
 const ARCHIVE_PERMISSIONS = 1n << 14n | 1n << 15n | 1n << 16n;
 const BOT_BRIDGE_PATH = "/internal/discord/erlc";
+const SAVED_TTL = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL = 6 * 60 * 60 * 1000;
 const SITE_POLICY_VERSION = "2026-12-11";
 const JOIN_CODE_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -22,6 +24,8 @@ const encoder = new TextEncoder();
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
+
+const panel = moderation({ HttpError, sessionConfig, readJson, json });
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -122,7 +126,10 @@ function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = allowedOrigins(env);
   const headers = { vary: "Origin", "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS", "access-control-allow-headers": "Authorization, Content-Type", "access-control-max-age": "86400" };
-  if (allowed.has(origin)) headers["access-control-allow-origin"] = origin;
+  if (allowed.has(origin)) {
+    headers["access-control-allow-origin"] = origin;
+    if (new URL(request.url).pathname.startsWith("/api/")) headers["access-control-allow-credentials"] = "true";
+  }
   return headers;
 }
 
@@ -331,17 +338,41 @@ async function guildAccess(env, id, userId, userName = "", { dashboard = true } 
   };
 }
 
+function savedCookie(secret = "") {
+  return "__Host-pm_session="+secret+"; Max-Age="+(secret ? SAVED_TTL/1000 : 0)+"; Path=/; Secure; HttpOnly; SameSite=None; Partitioned";
+}
+function bearer(request) {
+  return /^Bearer\s+([a-f0-9]{64})$/i.exec(request.headers.get("authorization") || "")?.[1];
+}
+async function savedHash(request,env) {
+  const origin = request.headers.get("origin");
+  if (!allowedOrigins(env).has(origin)) return null;
+  const secret = /(?:^|;\s*)__Host-pm_session=([a-f0-9]{64})(?:;|$)/i.exec(request.headers.get("cookie") || "")?.[1];
+  return secret ? sha256Hex(origin+"|"+secret) : null;
+}
+async function rememberLogin(request,env) {
+  const token = bearer(request);
+  if (!token) throw new HttpError(401,"Sign in with Discord first.");
+  const secret = randomHex(32), now=Date.now();
+  const hash = await sha256Hex(request.headers.get("origin")+"|"+secret);
+  // Preserve the short lifetime of the redirect token even for remembered devices.
+  const row = await env.DB.prepare("UPDATE dashboard_sessions SET remember_hash=?, remember_until=? "+
+    "WHERE token_hash=? AND expires_at>? AND policy_version=? AND remember_hash IS NULL RETURNING user_id")
+    .bind(hash, now+SAVED_TTL, await sha256Hex(token), now, SITE_POLICY_VERSION).first();
+  if (!row) throw new HttpError(401,"Sign in again to remember this device.");
+  return json({saved:true},200,{"set-cookie":savedCookie(secret)});
+}
+
 async function getSession(request, env) {
   await requireDatabase(env);
-  const authorization = String(request.headers.get("authorization") || "");
-  const token = authorization.replace(/^Bearer\s+/i, "").trim();
-  if (!/^[a-f0-9]{64}$/i.test(token)) throw new HttpError(401, "Sign in with Discord to continue.");
-  const hash = await sha256Hex(token);
-  const row = await env.DB.prepare("SELECT user_id, username, expires_at, guilds_json, policy_version FROM dashboard_sessions WHERE token_hash = ?").bind(hash).first();
-  if (!row || Number(row.expires_at) <= Date.now()) {
-    if (row) await env.DB.prepare("DELETE FROM dashboard_sessions WHERE token_hash = ?").bind(hash).run();
-    throw new HttpError(401, "Your dashboard session expired. Sign in with Discord again.");
-  }
+  const authorization = request.headers.has("authorization");
+  const token = bearer(request);
+  const hash = authorization ? token && await sha256Hex(token) : await savedHash(request,env);
+  if (!hash) throw new HttpError(401, "Sign in with Discord to continue.");
+  const where = authorization ? "token_hash=? AND expires_at>?" : "remember_hash=? AND remember_until>?";
+  const row = await env.DB.prepare("SELECT user_id, username, guilds_json, policy_version FROM dashboard_sessions WHERE "+where)
+    .bind(hash,Date.now()).first();
+  if (!row) throw new HttpError(401, "Your dashboard session expired. Sign in with Discord again.");
   if (row.policy_version !== SITE_POLICY_VERSION) {
     throw new HttpError(401, "Accept the current website policies and sign in again.");
   }
@@ -491,7 +522,7 @@ async function discordOAuthCallback(request, env) {
   if (!guilds.length) return html("You need to belong to a Discord server where the bot is installed.", 403);
   const sessionToken = randomHex(32);
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM dashboard_sessions WHERE expires_at <= ?").bind(now),
+    env.DB.prepare("DELETE FROM dashboard_sessions WHERE COALESCE(remember_until, expires_at) <= ?").bind(now),
     env.DB.prepare("DELETE FROM oauth_states WHERE expires_at <= ?").bind(now),
     env.DB.prepare("INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json, policy_version) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(await sha256Hex(sessionToken), userId, String(profile.global_name || profile.username || "Discord member").slice(0, 80), now, now + SESSION_TTL, JSON.stringify(guilds), stateRow.policy_version),
   ]);
@@ -606,7 +637,7 @@ async function erlcRequest(env, guildId, path, options = {}, overrideKey = "") {
 
 function channelBits(guild, channel, member) {
   let bits = guildPermissions(guild, member);
-  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS | (1n<<6n) | (1n<<17n);
+  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS | (1n<<6n) | (1n<<17n) | (1n<<49n);
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   function apply(deny, allow) {
     bits = (bits & ~deny) | allow;
@@ -642,12 +673,14 @@ async function settingsChoices(env, session, forSession = false) {
   }
   const toOption = record => ({ id: record.id, name: String(record.name || "").slice(0, 100) });
   if (forSession) {
+    const links = await env.DB.prepare("SELECT discord_id FROM panel_roles WHERE guild=? AND discord_id IS NOT NULL").bind(guild.id).all();
+    const staffLinks = new Set(links.results.map(r => r.discord_id));
     const usable = guild.roles.filter(r => r.id !== guild.id && !r.managed && SNOWFLAKE.test(r.id || ""));
     const position = Math.max(0, ...guild.roles.filter(r => member.roles.includes(r.id)).map(r => Number(r.position || 0)));
     const canAssign = Boolean(guildPermissions(guild, member) & (ADMINISTRATOR | (1n << 28n)));
     return {
       roles: usable.map(r => ({...toOption(r), mentionable:!!r.mentionable})),
-      participants: usable.filter(r => canAssign && r.position < position && r.permissions === "0" &&
+      participants: usable.filter(r => canAssign && !staffLinks.has(r.id) && r.position < position && r.permissions === "0" &&
         !session.rolePermissions[r.id]?.length && ![env.DISCORD_STAFF_ROLE_ID, env.DISCORD_HR_ROLE_ID].includes(r.id) &&
         !channels.some(c => c.permission_overwrites?.some(o => o.id === r.id && permissionBits(o.allow)))).map(toOption),
       channels: channels.flatMap(c => {
@@ -656,7 +689,7 @@ async function settingsChoices(env, session, forSession = false) {
         const bits = channelBits(guild,c,member);
         if ((bits & (VIEW_CHANNEL|SEND_MESSAGES)) !== (VIEW_CHANNEL|SEND_MESSAGES)) return [];
         return [{...toOption(c), embed:!!(bits & (1n<<14n)), broadcast:!!(bits & (1n<<17n)),
-          react:!!(bits & (1n<<6n)) && !!(bits & (1n<<16n))}];
+          poll:!!(bits & (1n<<49n)), react:!!(bits & (1n<<6n)) && !!(bits & (1n<<16n))}];
       }),
     };
   }
@@ -730,7 +763,18 @@ function cleanSession(body, guildId, choices) {
   if (typeof body.color !== "string" || !/^#[a-f0-9]{6}$/i.test(body.color)) bad("Choose an embed color.");
   const button = interaction === "button" ? text(body.button, 50) : "";
   const emoji = interaction === "reaction" ? select(body.emoji, ["✅","🚓","🗳️","👍","🚦","🙋"]) : "";
-  return {guildId, channel:channel.id, hosts, format, title, message, color:body.color, code,
+  let poll = null;
+  if (body.poll != null) {
+    if (!channel.poll) bad("Give the bot Send Polls in the selected channel or turn off the poll.");
+    const {question,answers,hours} = body.poll;
+    if (!Array.isArray(answers) || answers.length < 2 || answers.length > 6 || ![1,4,8,24].includes(hours))
+      bad("Choose a poll duration and enter 2 to 6 answers.");
+    const options = answers.map(a => text(a,55));
+    if (new Set(options.map(a => a.toLowerCase())).size !== options.length) bad("Poll answers must be different.");
+    poll = {question:text(question,200),answers:options,hours};
+    if (/[{}]/.test([poll.question,...options].join(""))) bad("Use plain text in poll questions and answers.");
+  }
+  return {guildId, channel:channel.id, hosts, format, title, message, color:body.color, code, poll,
     ping, mentions, interaction, role, button, emoji};
 }
 
@@ -949,16 +993,26 @@ async function ownerRequests(env) {
 
 async function handleApi(request, env, url) {
   await requireDatabase(env);
-  if (request.method === "POST" && url.pathname === "/api/logout") {
-    const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    if (/^[a-f0-9]{64}$/i.test(token)) await env.DB.prepare("DELETE FROM dashboard_sessions WHERE token_hash = ?").bind(await sha256Hex(token)).run();
-    return json({ ok: true });
+  if (request.method === "POST" && url.pathname === "/api/session/remember") return rememberLogin(request,env);
+  if (request.method === "GET" && url.pathname === "/api/session/saved") {
+    const hash=await savedHash(request,env);
+    const valid=hash && await env.DB.prepare("SELECT 1 FROM dashboard_sessions WHERE remember_hash=? AND remember_until>? AND policy_version=?")
+      .bind(hash,Date.now(),SITE_POLICY_VERSION).first();
+    return json({saved:!!valid});
   }
+  if (request.method === "POST" && url.pathname === "/api/logout") {
+    const token=bearer(request), saved=await savedHash(request,env);
+    await env.DB.prepare("DELETE FROM dashboard_sessions WHERE token_hash=? OR remember_hash=?")
+      .bind(token ? await sha256Hex(token) : null,saved).run();
+    return json({ok:true},200,{"set-cookie":savedCookie()});
+  }
+
+  if (url.pathname.startsWith("/api/panel/")) return panel.api(request, env, url, await getSession(request, env));
 
   if (request.method === "GET" && url.pathname === "/api/access") {
     const session = await getSession(request, env);
     const erlcConfigured = session.canView && Boolean(await savedServerKey(env, session.guild.id));
-    return json({ ...accessSummary(session), erlcConfigured });
+    return json({ ...accessSummary(session), erlcConfigured, panel: await panel.access(env, session) });
   }
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/erlc/session") return editSession(request, env);
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/settings") return dashboardSettings(request, env);

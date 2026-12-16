@@ -10,6 +10,9 @@
 .bot-shortcuts{margin:0 0 16px}
 #erlcOverviewContent>.api-card{margin-bottom:16px}
 
+#sePollFields {display:grid;gap:12px}
+#sePollPreview {border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px;overflow-wrap:anywhere;white-space:pre-wrap}
+#sePollPreview div {padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
 #sessionEditor [hidden]{display:none!important}
 .se-grid {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:20px}
 .se-grid fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:16px}
@@ -36,6 +39,7 @@
 </style>
   <link rel="stylesheet" href="site-navigation.css?v=wiki">
   <script src="policy-gate.js?v=wiki"></script>
+<link rel="stylesheet" href="moderation.css?v=1">
 </head>
 <body class="pm-dashboard" data-pm-guarded><noscript class="pm-nojs"><p>Enable JavaScript to accept the site policies and continue. <a href="policies.html">Read the policies</a>.</p></noscript>
   <header class="pm-site-header">
@@ -171,6 +175,7 @@
   <div id="loginCaptchaMount" class="gate-captcha" hidden></div>
   <div id="gateJoinForm" class="gate-field" hidden><label for="joinCodeInput">Moderator join code</label><input id="joinCodeInput" class="gate-input" maxlength="20" autocomplete="one-time-code" placeholder="ENTER JOIN CODE"><div id="joinCaptchaMount" class="gate-captcha"></div><div class="gate-actions"><button id="submitJoinCode" class="btn primary" type="button" disabled>Request access</button></div></div>
     <div class="gate-actions"><button id="refreshAccess" class="btn" type="button" hidden>Check access status</button></div>
+  <label id="rememberLabel"><input id="rememberLogin" type="checkbox" checked> Keep me signed in for 30 days on this device</label>
   <p id="signInAgreement">By signing in, you agree to the <a href="policies.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Potential Millionaires policies</a>.</p>
   <div class="gate-actions"><button class="btn primary" id="discordSignIn" type="button" disabled>Preparing secure sign-in…</button><button class="btn" id="gateSignOut" type="button" hidden>Sign out</button></div>
     <div class="field" id="gateWorkspace" hidden><label for="gateGuild">Discord server</label><select id="gateGuild" data-workspace-picker></select></div>
@@ -189,6 +194,7 @@
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="server"><span class="nav-icon">⌁</span>Live server<span class="badge" id="navPlayers">—</span></button>
         <button class="nav-item" data-page="moderation"><span class="nav-icon">◈</span>Moderation</button>
+        <button class="nav-item" data-page="staff-roles" hidden><span class="nav-icon">♙</span>Roles</button>
         <button class="nav-item" data-page="bans"><span class="nav-icon">▤</span>Ban records</button>
         <button class="nav-item" data-page="sessions" id="sessionNav" hidden><span class="nav-icon">◷</span>Sessions</button>
         <button class="nav-item" data-page="commands"><span class="nav-icon">⌘</span>Command library<span class="badge" id="commandCount">—</span></button>
@@ -219,10 +225,19 @@
         </div>
       </section>
       <section class="page" id="page-server" data-title="Live server"><div class="page-head"><div><p class="eyebrow">LIVE / ER:LC</p><h1>Live server</h1><p class="sub">Refresh the server connection and current player roster.</p></div><button class="btn primary" data-action="connect">↻ Refresh server</button></div><div class="grid stats compact-stats"><article class="card stat"><div class="stat-label">Server status</div><div class="stat-value status-value" id="serverPageStatus">—</div><div class="stat-hint" id="serverPageName">Private server</div></article><article class="card stat"><div class="stat-label">Players online</div><div class="stat-value" id="serverPagePlayers">—</div><div class="stat-hint">Active roster</div></article><article class="card stat"><div class="stat-label">Max players</div><div class="stat-value" id="serverPageCapacity">—</div><div class="stat-hint">Server capacity</div></article><article class="card stat"><div class="stat-label">Last synced</div><div class="stat-value small-value" id="serverPageUpdated">—</div><div class="stat-hint">Refresh at any time</div></article></div><article class="card"><div class="card-title"><h3>Current roster</h3><span id="rosterCount">0 players</span></div><div class="table-wrap" id="playersTable"><div class="empty"><strong>Roster is not loaded</strong>Use refresh to fetch the live player list.</div></div></article></section>
-      <section class="page" id="page-moderation" data-title="Moderation"><div class="page-head"><div><p class="eyebrow">STAFF ACTIONS / CONFIRM BEFORE SEND</p><h1>Moderation</h1><p class="sub">Review and confirm every action. Dashboard actions are sent directly to your connected ER:LC server.</p></div><span class="tag yellow">Ban & unban are high impact</span></div><div class="tile-grid"><article class="card form-card"><h3>Check ban status</h3><p>Look up a numeric Roblox user ID in the live ban list.</p><form class="form-grid" data-lookup-form><div class="field full"><label for="lookup-id">Roblox user ID</label><input id="lookup-id" name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="e.g. 123456789"></div><div class="field full"><button class="btn" type="submit">Check ban list →</button></div></form><div id="lookupResult"></div></article>
+      <section class="page" id="page-moderation" data-title="Moderation">
+        <div class="mp" id="moderatorPanel"></div>
+        <details id="panelLive" hidden>
+          <summary>Live ER:LC actions</summary>
+          <p class="sub">Check a ban or review a command before sending it to the connected server.</p>
+          <div class="tile-grid"><article class="card form-card"><h3>Check ban status</h3><p>Look up a numeric Roblox user ID in the live ban list.</p><form class="form-grid" data-lookup-form><div class="field full"><label for="lookup-id">Roblox user ID</label><input id="lookup-id" name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="e.g. 123456789"></div><div class="field full"><button class="btn" type="submit">Check ban list →</button></div></form><div id="lookupResult"></div></article>
         <article class="card form-card"><h3>Kick an online player</h3><p>The player must be in the live server roster.</p><form class="form-grid" data-moderation-form data-action-type="kick"><div class="field full"><label>Roblox user ID</label><input name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="Player ID"></div><div class="field full"><label>Reason</label><textarea name="reason" maxlength="300" required placeholder="A clear, specific reason"></textarea><span class="hint">1–300 characters. A second confirmation is required.</span></div><div class="field full"><button class="btn" type="submit">Review kick →</button></div></form></article>
         <article class="card form-card"><h3>Ban a player</h3><p>Senior moderation action. Review the ID and reason before sending.</p><form class="form-grid" data-moderation-form data-action-type="ban"><div class="field full"><label>Roblox user ID</label><input name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="Roblox user ID"></div><div class="field full"><label>Reason</label><textarea name="reason" maxlength="300" required placeholder="Why this player is being banned"></textarea></div><div class="field full"><label class="check-label"><input type="checkbox" name="senior_ack" required> I have senior moderation authority for this action.</label></div><div class="field full"><button class="btn danger" type="submit">Review ban →</button></div></form></article>
-        <article class="card form-card"><h3>Unban a player</h3><p>Senior moderation action. Review the account before removing the ban.</p><form class="form-grid" data-moderation-form data-action-type="unban"><div class="field full"><label>Roblox user ID</label><input name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="Roblox user ID"></div><div class="field full"><label>Reason for removing the ban</label><textarea name="reason" maxlength="300" required placeholder="Why this ban is being removed"></textarea></div><div class="field full"><label class="check-label"><input type="checkbox" name="senior_ack" required> I have senior moderation authority for this action.</label></div><div class="field full"><button class="btn" type="submit">Review unban →</button></div></form></article></div></section>
+        <article class="card form-card"><h3>Unban a player</h3><p>Senior moderation action. Review the account before removing the ban.</p><form class="form-grid" data-moderation-form data-action-type="unban"><div class="field full"><label>Roblox user ID</label><input name="roblox_id" inputmode="numeric" pattern="[0-9]{1,20}" required placeholder="Roblox user ID"></div><div class="field full"><label>Reason for removing the ban</label><textarea name="reason" maxlength="300" required placeholder="Why this ban is being removed"></textarea></div><div class="field full"><label class="check-label"><input type="checkbox" name="senior_ack" required> I have senior moderation authority for this action.</label></div><div class="field full"><button class="btn" type="submit">Review unban →</button></div></form></article></div>
+        </details>
+      </section>
+      <section class="page" id="page-staff-roles" data-title="Roles"><div class="mp" id="moderatorRoles"></div></section>
+      <dialog class="mp" id="panelDialog" aria-labelledby="mpDialogTitle"></dialog>
       <section class="page" id="page-bans" data-title="Ban records"><div class="page-head"><div><p class="eyebrow">ER:LC / RECORDS</p><h1>Ban records</h1><p class="sub">The current ban list from your connected ER:LC private server.</p></div><div class="list-controls"><input class="search" id="banSearch" placeholder="Search name or ID…"><button class="btn" data-action="load-bans">↻ Refresh</button></div></div><article class="card"><div class="card-title"><h3>Private-server bans</h3><span id="banCount">—</span></div><div class="table-wrap" id="bansTable"><div class="empty"><strong>Ban records are not loaded</strong>Refresh to request the ER:LC ban list.</div></div></article></section>
       <section class="page" id="page-shifts" data-title="Shifts">
         <div class="page-head"><div><h1>Shifts</h1><p class="sub">Start, end, or check your shift in the Discord server selected above. The bot tracks shift time in that server.</p></div></div>
@@ -273,6 +288,16 @@
                 <small>Never enter an API key here.</small>
               </article>
               <article class="card form-card">
+                <h2>Session poll</h2>
+                <label>Include a poll under the announcement<select id="sePoll"><option value="off">Off</option><option value="on">On</option></select></label>
+                <div id="sePollFields" hidden>
+                  <label>Question<input id="seQuestion" maxlength="200"></label>
+                  <label>Answers, one per line<textarea id="seAnswers" rows="3" maxlength="336"></textarea></label>
+                  <label>Voting closes after<select id="seHours"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24">24 hours</option></select></label>
+                  <small>Enter 2 to 6 answers, up to 55 characters each. Each member gets one vote. Voting does not sign anyone up or assign a role. Ending the session also closes voting.</small>
+                </div>
+              </article>
+              <article class="card form-card">
                 <h2>Notifications &amp; signups</h2>
                 <label>Notify<select id="sePing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
                 <div id="seMentions" class="se-choices" hidden></div>
@@ -287,7 +312,7 @@
             <aside>
               <article class="card form-card">
                 <p class="eyebrow">DISCORD PREVIEW</p><p id="seDestination"></p>
-                <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div><span id="seAction"></span></div>
+                <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div><div id="sePollPreview" hidden></div><span id="seAction"></span></div>
                 <p class="muted">Saving won’t send a message. Hosts can use <strong>/session start</strong> to post, <strong>/session status</strong> to see attendance and <strong>/session end</strong> to close.</p>
                 <div class="hero-actions"><button class="btn primary" type="submit" id="seSave" disabled>Save session</button><button class="btn" type="button" id="seDisable" hidden>Disable new posts</button></div>
                 <p role="status" id="seStatus"></p>
@@ -315,5 +340,6 @@
 <aside class="cookie-notice" id="cookie-notice" role="region" aria-label="Cookie and storage choices" aria-describedby="cookie-notice-copy" hidden><div class="cookie-notice-copy"><p class="cookie-notice-kicker">PRIVACY CHOICES</p><p id="cookie-notice-copy">We do not use analytics or advertising trackers. You can choose whether to remember dashboard preferences. Read our <a href="cookies.html">Cookies and browser storage policy</a>.</p></div><div class="cookie-notice-actions"><button class="cookie-button cookie-button-primary" type="button" data-cookie-choice="preferences">Accept preferences</button><button class="cookie-button cookie-button-secondary" type="button" data-cookie-choice="essential">Essential only</button></div></aside>
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
-<script src="dashboard-app.js?v=erlc-sessions-1" defer></script>
+<script src="moderation.js?v=1" defer></script>
+<script src="dashboard-app.js?v=moderation-1" defer></script>
 </body></html>

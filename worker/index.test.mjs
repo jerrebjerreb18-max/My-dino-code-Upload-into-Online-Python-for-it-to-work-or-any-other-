@@ -26,7 +26,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 
 function memoryDatabase() {
   const raw = new DatabaseSync(":memory:");
-  for (const migration of ["0001_initial.sql", "0002_guild_scopes.sql", "0003_site_policy_acceptance.sql"]) {
+  for (const migration of ["0001_initial.sql", "0002_guild_scopes.sql", "0003_site_policy_acceptance.sql", "0004_moderation.sql", "0005_saved_login.sql"]) {
     raw.exec(readFileSync(new URL("./migrations/" + migration, import.meta.url), "utf8"));
   }
   const prepare = sql => {
@@ -108,7 +108,7 @@ function fixture(t) {
       return Response.json([
         {
           guild_id: id, id: id === HOME ? HOME_LOG : OTHER_LOG, name: "private", type: 0,
-          permission_overwrites: [{ id, type: 0, deny: "1024", allow: "0" }, { id: BOT, type: 1, deny: "0", allow: "3072" }],
+          permission_overwrites: [{ id, type: 0, deny: "1024", allow: "0" }, { id: BOT, type: 1, deny: "0", allow: id === HOME ? String(3072n | (1n<<49n)) : "3072" }],
         },
         { guild_id: id, id: PUBLIC, name: "general", type: 0, permission_overwrites: [] },
         ...(id === OTHER ? [{
@@ -351,4 +351,108 @@ test("signed deploy check exercises keyless ER:LC transport without sending stor
   const result=await bridge(check);
   assert.deepEqual(result.body,{cryptoReady:true,erlcReachable:true,upstreamStatus:403});
   assert.equal(calls,1);
+});
+
+test("panel links only grant manual moderation in the selected guild and revocation takes effect immediately", async t => {
+  const {web,session,erlcCalls,discordCalls} = fixture(t);
+  const a=session(OWNER,"a"), b=session(STAFF,"b"), home="?guild_id="+HOME;
+  const route= (token,key,body,guildId=HOME) => web(token,"/api/panel/"+key+"?guild_id="+guildId,body?"POST":"GET",
+    body ? {guildId,...body}:undefined);
+  const original=globalThis.fetch;
+  globalThis.fetch=async (url,opts)=>{
+    if (new URL(url).hostname!=="users.roblox.com") return original(url,opts);
+    assert.equal(opts.headers?.authorization,undefined);
+    assert.equal(opts.redirect,"manual");
+    return Response.json({data:[{id:123,name:"Real_User"}]});
+  };
+  assert.equal((await route(b,"logs")).status,403);
+  const role={action:"save",name:"Trainee",color:"#79ff9f",discord_id:ROLE,permissions:["warn"]};
+  assert.equal((await route(b,"roles",role)).status,403);
+  assert.equal((await route(a,"roles",{...role,discord_id:HOME})).status,400);
+  assert.equal((await route(a,"roles",{...role,guildId:OTHER})).status,409);
+  const result=await route(a,"roles",role);
+  assert.equal(result.status,200);
+  const id=result.body.roles[0].id;
+  assert.equal((await route(a,"roles",role)).status,409);
+  const staff=(await web(b,"/api/access"+home)).body;
+  assert.deepEqual(staff.panel.permissions,["warn"]);
+  assert.equal(staff.canModerate,false);
+  assert.equal(staff.canView,false);
+  assert.equal((await web(b,"/api/players"+home)).status,403);
+  assert.equal((await web(b,"/api/panel/players"+home+"&q=Real")).body.players[0].name,"Real_User");
+  const payload={action:"create",kind:"warn",target:"123",username:"Fake",reason:"Fail roleplay",actor:OWNER};
+  assert.equal((await route(b,"logs",{...payload,kind:"ban"})).status,403);
+  const created=(await route(b,"logs",payload)).body.log;
+  assert.equal(created.actor,STAFF);
+  assert.equal(created.username,"Real_User");
+  assert.equal(created.previous,0);
+  assert.equal((await route(b,"logs",payload)).body.log.previous,1);
+  assert.equal((await route(a,"logs",undefined,OTHER)).body.logs.length,0);
+  assert.equal((await route(a,"logs",{action:"delete",id:created.id},OTHER)).status,404);
+  assert.equal((await route(b,"logs",{action:"delete",id:created.id})).status,403);
+  assert.equal((await route(a,"logs",{action:"edit",id:created.id,reason:"Updated"})).status,200);
+  assert.equal((await route(a,"logs",{action:"hide",id:created.id,hidden:true})).status,200);
+  assert.equal((await route(b,"logs")).body.logs.length,1);
+  assert.equal((await route(a,"logs",{action:"reset",target:"123"})).status,200);
+  assert.equal((await route(b,"logs",payload)).body.log.previous,0);
+  const bolo=(await route(a,"logs",{...payload,kind:"bolo"})).body.log;
+  assert.equal((await route(a,"logs",{action:"complete",id:bolo.id})).status,200);
+  assert.equal((await route(a,"logs",{action:"complete",id:bolo.id})).status,404);
+  assert.equal((await route(a,"roles",{action:"delete",id})).status,200);
+  assert.equal((await route(b,"logs")).status,403);
+  assert.equal(erlcCalls.length,0);
+  assert.ok(discordCalls.every(call=>call.method==="GET"));
+});
+
+test("shift timers reject invalid transitions and respect server boundaries",async t=>{
+  const {session,web}=fixture(t), owner=session(OWNER,"a");
+  const request=(action,guild=HOME)=>web(owner,"/api/panel/shifts?guild_id="+guild,"POST",{action,guildId:guild});
+  assert.equal((await request("break")).status,409);
+  assert.ok((await request("start")).body.mine.started);
+  assert.equal((await request("start")).status,409);
+  assert.equal((await request("break",OTHER)).status,409);
+  assert.ok((await request("break")).body.mine.paused);
+  assert.equal((await request("resume")).body.mine.paused,null);
+  assert.equal((await request("end")).body.mine.started,null);
+  assert.equal((await request("end")).status,409);
+});
+
+test("saved sign-in is origin-bound, outlives only the short token and is revoked at sign-out",async t=>{
+  const {env,session,web,db}=fixture(t), owner=session(OWNER,"a");
+  function cookieRequest(path, cookie, method="GET", from=origin, token="") {
+    return worker.fetch(new Request("https://worker.local/api/"+path,{method,headers:{cookie,origin:from,
+      ...(token?{authorization:"Bearer "+token}:{})}}),env);
+  }
+  const login=await cookieRequest("session/remember","","POST",origin,owner);
+  assert.equal(login.status,200);
+  assert.equal(login.headers.get("access-control-allow-credentials"),"true");
+  const raw=login.headers.get("set-cookie");
+  assert.match(raw,/Secure; HttpOnly; SameSite=None; Partitioned/);
+  const cookie=raw.split(";")[0];
+  assert.equal((await cookieRequest("access",cookie,"GET","https://untrusted.invalid")).status,403);
+  assert.equal((await cookieRequest("access",cookie,"GET","")).status,401);
+  assert.equal((await cookieRequest("access","")).status,401);
+  assert.equal((await cookieRequest("session/saved",cookie)).status,200);
+  db.raw.prepare("UPDATE dashboard_sessions SET expires_at=1").run();
+  assert.equal((await web(owner,"/api/access")).status,401);
+  assert.equal((await cookieRequest("access",cookie)).status,200);
+  const out=await cookieRequest("logout",cookie,"POST");
+  assert.match(out.headers.get("set-cookie"),/Max-Age=0/);
+  assert.equal((await cookieRequest("access",cookie)).status,401);
+});
+
+test("session polls are optional, single-post, and validated for the selected channel",async t=>{
+  const {web,session,bridge}=fixture(t), owner=session(OWNER,"a");
+  const poll={question:"Can you join?",answers:["Yes","No"],hours:1};
+  const data={guildId:HOME,channel:HOME_LOG,hosts:[],format:"text",message:"Session",color:"#123456",
+    ping:"none",interaction:"none",poll};
+  const path="/api/erlc/session?guild_id="+HOME;
+  assert.equal((await web(owner,"/api/erlc/key?guild_id="+HOME,"POST",{server_key:"home-key"})).status,200);
+  assert.equal((await web(owner,path,"PUT",{...data,channel:PUBLIC})).status,400);
+  for(const values of [{hours:0},{answers:["Yes"]},{answers:["Yes","yes "]},{question:"@everyone"},{answers:["Go","{code}"]}])
+    assert.equal((await web(owner,path,"PUT",{...data,poll:{...poll,...values}})).status,400);
+  const saved=await web(owner,path,"PUT",data);
+  assert.deepEqual(saved.body.config?.poll,poll,JSON.stringify(saved.body.error));
+  assert.deepEqual((await bridge({action:"settings",guild_id:HOME})).body.session.poll,poll);
+  assert.equal((await web(owner,path,"PUT",{...data,poll:null})).body.config.poll,null);
 });

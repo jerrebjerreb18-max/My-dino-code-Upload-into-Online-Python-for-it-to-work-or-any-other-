@@ -412,6 +412,13 @@
     se("Body").textContent=expand(se("Message").value);
   }
   function showSession(data) {
+    const n=data.notices||{};
+    se("NoticeFields").disabled=!data.notices;
+    se("NoticeFields").hidden=!data.notices;
+    se("NoticeStatus").textContent=data.notices?"Save with your session settings. Changes apply to new polls.":"Attendance and private notices are awaiting the server update. Other session settings remain available.";
+    for(const field of ["Required","Pm","Dm"])se(field).value=n[field.toLowerCase()]?"on":"off";
+    se("Minutes").value=n.minutes??30;
+    se("Kick").value=n.kick??30;
     const cfg=data.config || {format:"embed",title:"{server} is open",message:"Join {host} for a new ER:LC session. We start at {time}.",color:"#59b8ff",ping:"none",interaction:"button",emoji:"✅"};
     se("Channel").replaceChildren(new Option("Choose a Discord channel",""),...data.channels.map(c=>new Option("#"+c.name,c.id)));
     se("Role").replaceChildren(new Option("Track attendance only",""),...data.participants.map(r=>new Option(r.name,r.id)));
@@ -451,6 +458,10 @@
     if(!currentAccess?.canConfigureSessions || !guildId || (!loading && (editingGuild!==guildId || se("Save").disabled))) return;
     const revision=++sessionRevision;
     const payload={guildId,enabled:operation!=="disable",hosts:checkIds("Hosts"),mentions:checkIds("Mentions")};
+    if(!loading && payload.enabled && !se("NoticeFields").disabled){
+      if(!se("Minutes").reportValidity()||!se("Kick").reportValidity())return;
+      payload.notices={required:se("Required").value==="on",minutes:Number(se("Minutes").value),pm:se("Pm").value==="on",dm:se("Dm").value==="on",kick:Number(se("Kick").value)};
+    }
     for (const id of sessionFields) payload[id.toLowerCase()]=se(id).value;
     payload.poll=se("Poll").value==="on"?{question:se("Question").value,answers:pollDefaults.answers,hours:pollDefaults.hours}:null;
     if(!loading && payload.enabled && payload.poll) {
@@ -478,6 +489,7 @@
       if(guildId!==activeGuildId || revision!==sessionRevision) return;
       showSession(data);
       editingGuild=guildId;
+      if(payload.notices && !data.notices)return editorStatus("The server did not confirm the attendance settings. Reload before editing.",true);
       editorStatus(loading?(data.config?"Saved setup loaded.":"Save once to enable hosting."):(data.config?(data.config.poll?(se("Auto").value==="on"?"Saved. Open /session poll to start automatically at "+se("Goal").value+" confirmations.":"Saved. Use /session poll first, then /session start."):"Saved. Hosts can use /session start in Discord."):"New session posts are disabled."));
     } catch (error) {
       if(revision===sessionRevision && error.name!=="AbortError") editorStatus(error.message,true);

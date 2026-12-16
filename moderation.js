@@ -411,7 +411,8 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
         const picked=$("#mpKind input:checked");
         if (picked) picked.checked=false;
       }
-      toast(can("edit")?"Record saved. Press Ctrl+Z to edit.":"Record saved.","success");
+      toast(result.delivery?"Record saved. ER:LC PM · "+result.delivery.pm+" · Discord DM · "+result.delivery.dm:
+        (can("edit")?"Record saved. Press Ctrl+Z to edit.":"Record saved."),"success");
       await logs();
     } catch (err) {fail(err);}
     finally {submit.disabled=!target;}
@@ -439,7 +440,7 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
       '<small id="mpMatchStatus" role="status"></small><div id="mpResults" role="listbox" aria-label="Roblox players"></div><div id="mpSelected"></div></div>'+
       (opts.length?'<div class="mp-write"><fieldset id="mpKind"><legend>Record type</legend>'+options+'</fieldset>'+
         field("Details",'<textarea id="mpReason" required maxlength="512" placeholder="What happened?"></textarea>')+
-        '<div class="mp-between"><small>Saving adds a staff record only.</small><button type="submit" class="mp-primary" disabled>Save record</button></div></div>':
+        '<div class="mp-between"><small>Saving may notify the player. It does not execute a kick or ban.</small><button type="submit" class="mp-primary" disabled>Save record</button></div></div>':
         '<small>Select a player to review their records.</small><button type="submit" hidden disabled></button>')+
       '</div></form><div id="mpLogList"></div>'+btn("more","Show earlier records","","id=mpMore hidden")+'</div>';
     const input=$("#mpUser");

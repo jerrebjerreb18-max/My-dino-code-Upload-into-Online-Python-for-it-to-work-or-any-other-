@@ -282,6 +282,19 @@
                 <small>Administrators can always start and end sessions. Choose up to five extra host roles.</small>
               </article>
               <article class="card form-card">
+                <h2>Attendance &amp; punishment notices</h2>
+                <small id="seNoticeStatus">Loading server options…</small>
+                <fieldset id="seNoticeFields" disabled>
+                <label>Confirmed voters<select id="seRequired"><option value="off">Attendance optional</option><option value="on">Require attendance and log missed sessions</option></select></label>
+                <label>Minutes to join after startup<input type="number" id="seMinutes" min="1" max="1440" step="1" value="30" required></label>
+                <small>Only confirmed voters with verified accounts can receive automatic warnings. Link with /session link in Discord while in ER:LC. Incomplete attendance data goes to the host for review.</small>
+                <label>In-game punishment PMs<select id="sePm"><option value="off">Off</option><option value="on">On for online players</option></select></label>
+                <label>Discord punishment DMs<select id="seDm"><option value="off">Off</option><option value="on">On for linked members</option></select></label>
+                <label>Minutes before rejoining after a kick<input type="number" id="seKick" min="1" max="1440" step="1" value="30" required></label>
+                <small>Warnings, kicks and bans trigger the selected notices. The kick notice tells players when to return. It does not impose a temporary ban.</small>
+                </fieldset>
+              </article>
+              <article class="card form-card">
                 <h2>Startup announcement</h2>
                 <label>Format<select id="seFormat"><option value="embed">Discord embed</option><option value="text">Plain text</option></select></label>
                 <div id="seEmbed"><label>Title<input id="seTitle" maxlength="120"></label><label>Accent<input id="seColor" type="color" value="#59b8ff"></label></div>
@@ -359,6 +372,6 @@
 <aside class="cookie-notice" id="cookie-notice" role="region" aria-label="Cookie and storage choices" aria-describedby="cookie-notice-copy" hidden><div class="cookie-notice-copy"><p class="cookie-notice-kicker">PRIVACY CHOICES</p><p id="cookie-notice-copy">We do not use analytics or advertising trackers. You can choose whether to remember dashboard preferences. Read our <a href="cookies.html">Cookies and browser storage policy</a>.</p></div><div class="cookie-notice-actions"><button class="cookie-button cookie-button-primary" type="button" data-cookie-choice="preferences">Accept preferences</button><button class="cookie-button cookie-button-secondary" type="button" data-cookie-choice="essential">Essential only</button></div></aside>
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
-<script src="moderation.js?v=pm4" defer></script>
-<script src="dashboard-app.js?v=server-preview-2" defer></script>
+<script src="moderation.js?v=pm5" defer></script>
+<script src="dashboard-app.js?v=attendance-2" defer></script>
 </body></html>

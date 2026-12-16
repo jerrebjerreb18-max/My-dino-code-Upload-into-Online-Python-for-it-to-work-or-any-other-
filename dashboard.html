@@ -22,7 +22,7 @@
 .se-grid select,.se-grid summary,.se-chips button{cursor:pointer}
 .se-grid textarea{resize:vertical;line-height:1.55}
 .se-grid small,#seStatus{color:var(--muted);line-height:1.5}
-#seEmbed{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:10px}
+#seEmbed,#seHostingEmbed{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:10px}
 .se-choices{max-height:180px;overflow:auto;display:grid;gap:6px;padding:8px 0}
 .se-choices label{display:flex;align-items:center;padding:5px;cursor:pointer}
 .se-choices input{width:18px;height:18px}
@@ -291,9 +291,20 @@
                 <small id="sePingHint" hidden>The host and bot must both have permission to ping this audience.</small>
               </article>
               <article class="card form-card">
-                <h2>Session poll</h2>
+                <h2>Session Hosting</h2>
                 <label>Before startup<select id="sePoll"><option value="on">Collect votes first</option><option value="off">Skip voting</option></select></label>
                 <div id="sePollFields" hidden>
+                <label>Format<select id="seHostingFormat"><option value="embed">Discord embed</option><option value="text">Plain text</option></select></label>
+                <div id="seHostingEmbed"><label>Title<input id="seHostingTitle" maxlength="120"></label><label>Accent<input id="seHostingColor" type="color" value="#59b8ff"></label></div>
+                <label>Message<textarea rows="5" id="seHostingMessage" maxlength="1200"></textarea></label>
+                <div class="se-chips" data-hosting aria-label="Insert a field"><button type="button">{server}</button><button type="button">{host}</button><button type="button">{time}</button><button type="button">{code}</button></div>
+                <label>Public join code (optional)<input id="seHostingCode" maxlength="20" pattern="[a-zA-Z0-9_\-]{1,20}" autocomplete="off" placeholder="Use {code} to include it in the post"></label>
+                <small>Never enter an API key here.</small>
+                <label>Notify on hosting<select id="seHostingPing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
+                <div id="seHostingMentions" class="se-choices" hidden></div>
+                <small id="seHostingPingHint" hidden>The host and bot must both have permission to ping this audience.</small>
+                <small id="seRoom"></small>
+                <h3>Attendance</h3>
                   <label>Question<input id="seQuestion" maxlength="200"></label>
                   <label>Answers, one per line<textarea id="seAnswers" rows="3" maxlength="336"></textarea></label>
                   <small>Enter 2 to 6 answers, up to 55 characters each. Put the answer that confirms attendance first.</small>
@@ -344,5 +355,5 @@
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm4" defer></script>
-<script src="dashboard-app.js?v=startup-only-2" defer></script>
+<script src="dashboard-app.js?v=hosting-1" defer></script>
 </body></html>

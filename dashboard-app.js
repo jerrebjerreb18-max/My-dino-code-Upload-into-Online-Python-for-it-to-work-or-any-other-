@@ -486,7 +486,7 @@
   });
   function displayGate(access,errorMessage=""){
     $("#siteEntryGate").hidden=true;$("#dashboardApp").hidden=true;$("#accessGate").hidden=false;
-    $("#gateSignOut").hidden=!sessionToken;$("#discordSignIn").hidden=Boolean(sessionToken);
+    $("#gateSignOut").hidden=!sessionToken;$("#discordSignIn").hidden=Boolean(sessionToken);$("#signInAgreement").hidden=Boolean(sessionToken);
     $("#refreshAccess").hidden=!sessionToken;
     $("#joinCodeInfo").hidden=access?.usesJoinCodes===false;
     if(errorMessage){$("#gateTitle").textContent="Sign-in needs attention";gateMessage(errorMessage,true);$("#gateJoinForm").hidden=true;return;}

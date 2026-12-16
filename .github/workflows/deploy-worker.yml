@@ -66,7 +66,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { readFile } from "node:fs/promises";
-          const token = String(process.env.DISCORD_BOT_TOKEN || "").trim();
+          const token = String(process.env.DISCORD_BOT_TOKEN || "").trim().replace(/^Bot\s+/i, "").trim();
           const oauthSecret = String(process.env.DISCORD_OAUTH_CLIENT_SECRET || "").trim();
           const config = await readFile("worker/wrangler.toml", "utf8");
           const clientId = config.match(/^DISCORD_OAUTH_CLIENT_ID\s*=\s*"([0-9]+)"/m)?.[1];
@@ -189,6 +189,12 @@ jobs:
           ].join("\n"));
           console.log("Worker health and Turnstile configuration checks passed.");
           NODE
+
+      - name: Verify the deployed Worker can read Discord membership
+        env:
+          WORKER_URL: ${{ steps.verify.outputs.worker_url }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: node worker/scripts/verify-discord.mjs
 
       - name: Set the public dashboard backend URL
         env:

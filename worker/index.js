@@ -209,7 +209,7 @@ async function discordRequest(path, token, scheme = "Bot", options = {}) {
     if (response.status === 404) {
       message = "The Discord account is not in the configured server.";
     } else if (response.status === 401 && scheme === "Bot") {
-      message = "Discord rejected the dashboard bot token (HTTP 401). Replace the GitHub Actions DISCORD_BOT_TOKEN secret with the current token from the Discord Developer Portal. Store the raw token without a 'Bot ' prefix, then redeploy the Worker.";
+      message = "The dashboard could not authenticate its Discord bot (HTTP 401). Please contact the site owner. Your Discord account is unaffected.";
     } else if (response.status === 403 && scheme === "Bot") {
       message = "Discord denied the dashboard bot access (HTTP 403). Confirm that the bot is in the configured server and can access server membership.";
     } else if (response.status === 401) {
@@ -224,8 +224,12 @@ async function discordRequest(path, token, scheme = "Bot", options = {}) {
   return body;
 }
 
+function discordToken(env) {
+  return String(env.DISCORD_BOT_TOKEN || "").trim().replace(/^Bot\s+/i, "").trim();
+}
+
 async function botRequest(env, path, options = {}) {
-  const token = String(env.DISCORD_BOT_TOKEN || "").trim();
+  const token = discordToken(env);
   if (!token) throw new HttpError(503, "Add DISCORD_BOT_TOKEN as a private backend secret before enabling Discord membership checks.");
   return discordRequest(path, token, "Bot", options);
 }
@@ -754,7 +758,7 @@ async function verifyBridge(request, env) {
   if (request.method !== "POST" || request.headers.has("origin")) throw new HttpError(403, "Bot access only.");
   const timestamp = request.headers.get("x-pm-timestamp") || "";
   const signature = request.headers.get("x-pm-signature") || "";
-  const token = String(env.DISCORD_BOT_TOKEN || "").trim();
+  const token = discordToken(env);
   if (!token || !/^\d{10}$/.test(timestamp) || Math.abs(Date.now() - Number(timestamp) * 1000) > 60_000 || !/^[a-f0-9]{64}$/.test(signature)) {
     throw new HttpError(401, "The bot request is invalid or expired.");
   }

@@ -360,10 +360,15 @@ test("panel links only grant manual moderation in the selected guild and revocat
     body ? {guildId,...body}:undefined);
   const original=globalThis.fetch;
   globalThis.fetch=async (url,opts)=>{
-    if (new URL(url).hostname!=="users.roblox.com") return original(url,opts);
+    const {hostname}=new URL(url);
+    if (!["users.roblox.com","thumbnails.roblox.com"].includes(hostname)) return original(url,opts);
     assert.equal(opts.headers?.authorization,undefined);
     assert.equal(opts.redirect,"manual");
-    return Response.json({data:[{id:123,name:"Real_User"}]});
+    if (hostname==="thumbnails.roblox.com") return Response.json({data:[
+      {targetId:999,state:"Completed",imageUrl:"https://tr.rbxcdn.com/other"},
+      {targetId:123,state:"Completed",imageUrl:"https://tr.rbxcdn.com/face"}
+    ]});
+    return Response.json({data:[{id:123,name:"Real_User",displayName:"Real User"}]});
   };
   assert.equal((await route(b,"logs")).status,403);
   const role={action:"save",name:"Trainee",color:"#79ff9f",discord_id:ROLE,permissions:["warn"]};
@@ -379,7 +384,9 @@ test("panel links only grant manual moderation in the selected guild and revocat
   assert.equal(staff.canModerate,false);
   assert.equal(staff.canView,false);
   assert.equal((await web(b,"/api/players"+home)).status,403);
-  assert.equal((await web(b,"/api/panel/players"+home+"&q=Real")).body.players[0].name,"Real_User");
+  assert.equal((await web(b,"/api/panel/players"+home+"&roster=1")).status,403);
+  assert.deepEqual((await web(b,"/api/panel/players"+home+"&q=Real")).body.players,
+    [{id:"123",name:"Real_User",displayName:"Real User",headshot:"https://tr.rbxcdn.com/face"}]);
   const payload={action:"create",kind:"warn",target:"123",username:"Fake",reason:"Fail roleplay",actor:OWNER};
   assert.equal((await route(b,"logs",{...payload,kind:"ban"})).status,403);
   const created=(await route(b,"logs",payload)).body.log;

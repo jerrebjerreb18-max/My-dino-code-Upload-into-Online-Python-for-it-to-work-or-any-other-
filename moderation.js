@@ -212,7 +212,9 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     $("#mpLogForm").hidden=!open;
     $("#mpOpen").hidden=open;
     if (open) {
+      $("#mpUser").focus();
       $("#mpUser").select();
+      if (!target && !pickerOpen) suggest();
       $("#mpLogForm").scrollIntoView({block:"nearest"});
     } else {
       $("#mpLogForm").reset();
@@ -221,17 +223,25 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     }
   }
   function choose(user) {
-    target=user;lookup++;clearTimeout(searchDelay);suggestions=[];
-    $("#mpResults").replaceChildren();
+    closePicker();target=user;
     $("#mpUser").value=user?.name||"";
     $("#mpSearch").value="";
-    $("#mpSelected").innerHTML=user?'<div class="mp-person">'+badge(user.name)+'<span>'+esc(user.name)+'<small>'+esc(user.id)+'</small></span>'+
+    $("#mpSelected").innerHTML=user?'<div class="mp-person">'+identity(user)+
       tool("copy","Copy Roblox ID")+'</div><div class="mp-tools"><a href="https://www.roblox.com/users/'+encodeURIComponent(user.id)+'/profile" target="_blank" rel="noopener noreferrer">Profile ↗</a>'+
+      btn("change-player","Change player","mp-quiet")+
       (can("reset")?btn("reset","Reset count","mp-quiet"):"")+"</div>":"";
     $("#mpLogsTitle").textContent=user?user.name+" · history":"Case history";
     $("#mpSearch").closest("label").hidden=!!user;
     $("#mpLogForm button[type=submit]").disabled=!user;
     if (user) {
+      if (!user.displayName && !user.headshot) {
+        api("players?q="+encodeURIComponent(user.id)).then(({players})=>{
+          const profile=players.find(p=>p.id===user.id);
+          if (target===user && profile) {
+            $("#mpSelected .mp-person").innerHTML=identity(profile)+tool("copy","Copy Roblox ID");
+          }
+        }).catch(()=>{}); // A historical record stays usable if the public profile is unavailable.
+      }
       $("#mpLogForm").hidden=false;
       $("#mpOpen").hidden=true;
       ($("#mpKind input:checked")||$("#mpKind input")||$("#mpUser")).focus();
@@ -239,23 +249,120 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     }
     logs().catch(fail);
   }
+  let livePlayers=[], rosterRequest=null, rosterUntil=0, rosterUnavailable=false;
+  let matches=[], activeIndex=-1, searchStatus="", pickerOpen=false;
+  function identity(user) {
+    const name=esc(user.name), display=esc(user.displayName||user.name);
+    const photo=user.headshot?'<img alt="" width="44" height="44" decoding="async" referrerpolicy="no-referrer" src="'+esc(user.headshot)+'">':"";
+    return '<span class="mp-face" aria-hidden="true"><span>'+esc(user.name.slice(0,2).toUpperCase())+'</span>'+photo+'</span>'+
+      '<span class="mp-identity"><strong><bdi>'+display+'</bdi></strong><small>@'+name+'</small><small class="mp-account">'+esc(user.id)+'</small></span>';
+  }
+  // Broken or still-moderated thumbnails keep the initials underneath.
+  panel.addEventListener("load",e=>{
+    if (e.target.matches?.(".mp-face img")) e.target.parentElement.classList.add("ready");
+  },true);
+  panel.addEventListener("error",e=>{
+    if (e.target.matches?.(".mp-face img")) e.target.remove();
+  },true);
+  function closePicker() {
+    lookup++;clearTimeout(searchDelay);
+    suggestions=[];matches=[];activeIndex=-1;pickerOpen=false;
+    $("#mpResults").replaceChildren();
+    $("#mpUser").setAttribute("aria-expanded","false");
+    $("#mpUser").removeAttribute("aria-activedescendant");
+    $("#mpMatchStatus").textContent="";
+  }
+  function highlight(index,scroll=false) {
+    const input=$("#mpUser"), rows=$("#mpResults").querySelectorAll('[role="option"]');
+    activeIndex=index;
+    rows.forEach((row,i)=>row.setAttribute("aria-selected",String(index===i)));
+    if (rows[index]) {
+      input.setAttribute("aria-activedescendant",rows[index].id);
+      if (scroll) rows[index].scrollIntoView({block:"nearest"});
+    } else input.removeAttribute("aria-activedescendant");
+  }
+  function drawPlayers() {
+    if (!pickerOpen || target) return;
+    const input=$("#mpUser"), list=$("#mpResults"), q=input.value.trim().toLowerCase();
+    const highlighted=suggestions[activeIndex]?.id;
+    const local=livePlayers.filter(u=>!q || [u.name,u.displayName,u.id].some(v=>v?.toLowerCase().includes(q)));
+    const online=new Set(livePlayers.map(u=>u.id));
+    const unique=new Map(local.map(u=>[u.id,u]));
+    for (const u of matches) unique.set(u.id,{...unique.get(u.id),...u});
+    suggestions=[...unique.values()];
+    const exact=u=>u.id===q||u.name.toLowerCase()===q;
+    suggestions.sort((a,b)=>Number(exact(b))-Number(exact(a)) ||
+      Number(online.has(b.id))-Number(online.has(a.id)));
+    list.innerHTML=suggestions.map((u,i)=>btn("choose",identity(u)+
+      (online.has(u.id)?'<span class="mp-here">In server</span>':""),"mp-option",
+      'id="mpPlayer'+i+'" role="option" tabindex="-1" data-player="'+esc(u.id)+'"')).join("");
+    const count=suggestions.length;
+    input.setAttribute("aria-expanded",String(count>0));
+    highlight(highlighted?suggestions.findIndex(u=>u.id===highlighted):-1);
+    let status=searchStatus;
+    if (!count && !status) {
+      if (rosterRequest) status="Loading server players…";
+      else if (q.length>=3 || /^\d+$/.test(q)) status="No matching players.";
+      else if (rosterUnavailable) status="Roster unavailable. Search by Roblox username or ID.";
+      else if (!q && rosterUntil) status="No players online. Search by Roblox username or ID.";
+      else status="Enter 3 or more characters or a Roblox ID.";
+    }
+    $("#mpMatchStatus").textContent=[count?count+(count===1?" player":" players"):"",status].filter(Boolean).join(" · ");
+  }
+  function loadRoster() {
+    const a=access(), view=epoch;
+    if (!a.canView || !a.erlcConfigured || rosterRequest || Date.now()<rosterUntil) return;
+    rosterRequest=api("players?roster=1").then(result=>{
+      if (epoch!==view) return;
+      livePlayers=result.players;rosterUnavailable=false;
+    }).catch(err=>{
+      if (epoch===view && err.name!=="AbortError") {livePlayers=[];rosterUnavailable=true;}
+    }).finally(()=>{
+      if (epoch!==view) return;
+      rosterRequest=null;
+      rosterUntil=Date.now()+30000;
+      drawPlayers();
+    });
+  }
   function suggest() {
-    const q=$("#mpUser").value.trim();
-    if (target) {choose(null);$("#mpUser").value=q;}
+    const input=$("#mpUser"), q=input.value.trim().replace(/^@/,"");
+    if (target) {choose(null);input.value=q;}
+    if (input.value.startsWith("@")) input.value=input.value.slice(1);
     const current=++lookup;
-    clearTimeout(searchDelay);suggestions=[];
-    const list=$("#mpResults");
-    list.replaceChildren();
-    if (!q || (!/^\d+$/.test(q) && q.length<3)) return;
+    clearTimeout(searchDelay);matches=[];activeIndex=-1;pickerOpen=true;
+    const remote=/^[1-9]\d{0,14}$/.test(q)||/^[a-zA-Z0-9_]{3,20}$/.test(q);
+    searchStatus=remote?"Searching Roblox…":"";
+    loadRoster();
+    drawPlayers();
+    if (!remote) return;
     searchDelay=setTimeout(async()=>{
-      list.textContent="Searching Roblox…";
       try {
         const result=await api("players?q="+encodeURIComponent(q));
         if (current!==lookup) return;
-        suggestions=result.players;
-        list.innerHTML=suggestions.map((u,i)=>btn("choose",badge(u.name)+esc(u.name)+"<small>"+esc(u.id)+"</small>","",'data-index="'+i+'"')).join("")||"No player found";
-      } catch (e) {if (current===lookup && e.name!=="AbortError") list.textContent=e.message;}
-    },400);
+        matches=result.players;searchStatus="";
+      } catch (e) {
+        if (current!==lookup || e.name==="AbortError") return;
+        searchStatus=e.message;
+      }
+      drawPlayers();
+    },320);
+  }
+  function pickerKeys(e) {
+    if (e.key==="ArrowDown" || e.key==="ArrowUp") {
+      e.preventDefault();
+      if (!pickerOpen) {if (!target) suggest();return;}
+      if (!suggestions.length) return;
+      const n=suggestions.length;
+      highlight(e.key==="ArrowDown"?(activeIndex+1)%n:activeIndex<1?n-1:activeIndex-1,true);
+    } else if (e.key==="Enter" && !target) {
+      e.preventDefault();
+      e.stopPropagation();
+      const q=e.target.value.trim().toLowerCase();
+      const selected=suggestions[activeIndex]||suggestions.find(u=>u.name.toLowerCase()===q || u.id===q);
+      if (selected) choose(selected);
+      else if (suggestions.length) highlight(0,true);
+      else if (!pickerOpen) suggest();
+    }
   }
   function record(r) {
     const ctl=(r.kind==="bolo"&&!r.completed_at&&can("ban")?btn("complete","Complete","compact"):"")+
@@ -324,26 +431,26 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
       icon("user")+'Team <span id="mpOnlineCount"></span><span class="mp-chevron" aria-hidden="true">⌄</span></button>'+
       '<div class="mp-tools">'+links+'</div></div><div id="mpOnline" hidden></div>'+
       '<div class="mp-journal"><div class="mp-toolbar"><h2 id="mpLogsTitle">Case history</h2>'+tool("refresh","Refresh records","reset")+
-      search("mpSearch","Search name or Roblox ID")+
-      btn("user",icon(opts.length?"plus":"search")+(opts.length?"New record":"Find player"),"mp-primary",'id="mpOpen" aria-controls="mpLogForm"')+'</div>'+
+      search("mpSearch","Filter case history")+
+      btn("user",icon("user")+"Find player","mp-primary",'id="mpOpen" aria-controls="mpLogForm"')+'</div>'+
       '<form id="mpLogForm" autocomplete="off" hidden><div class="mp-between"><h3>'+(opts.length?"Add a staff record":"Find a player")+
       '</h3>'+tool("exit","Close player details","close")+'</div><div class="mp-entry"><div>'+
-      field("Roblox player",'<input id="mpUser" placeholder="Username or ID" aria-controls="mpResults" maxlength="20" required>')+
-      '<div id="mpResults" aria-live="polite"></div><div id="mpSelected"></div></div>'+
+      field("Roblox player",'<input id="mpUser" placeholder="Search name or ID" role="combobox" aria-controls="mpResults" aria-autocomplete="list" aria-expanded="false" maxlength="21" spellcheck="false" autocapitalize="off" required>')+
+      '<small id="mpMatchStatus" role="status"></small><div id="mpResults" role="listbox" aria-label="Roblox players"></div><div id="mpSelected"></div></div>'+
       (opts.length?'<div class="mp-write"><fieldset id="mpKind"><legend>Record type</legend>'+options+'</fieldset>'+
         field("Details",'<textarea id="mpReason" required maxlength="512" placeholder="What happened?"></textarea>')+
         '<div class="mp-between"><small>Saving adds a staff record only.</small><button type="submit" class="mp-primary" disabled>Save record</button></div></div>':
         '<small>Select a player to review their records.</small><button type="submit" hidden disabled></button>')+
       '</div></form><div id="mpLogList"></div>'+btn("more","Show earlier records","","id=mpMore hidden")+'</div>';
-    $("#mpUser").oninput=suggest;
-    $("#mpUser").onkeydown=e=>{
-      if (e.key==="Enter" && !target) {
-        e.preventDefault();
-        const exact=suggestions.find(u=>u.name.toLowerCase()===e.target.value.toLowerCase() || u.id===e.target.value);
-        if (exact) choose(exact);
-        else $("#mpResults button")?.focus();
-      }
+    const input=$("#mpUser");
+    input.oninput=suggest;
+    input.onfocus=()=>{if (!target && !pickerOpen) suggest();};
+    input.onclick=()=>{if (!target && !pickerOpen) suggest();};
+    input.onkeydown=e=>{
+      if (e.key==="Tab" && pickerOpen) closePicker();
+      else pickerKeys(e);
     };
+    $("#mpResults").onmousedown=e=>e.preventDefault();
     $("#mpLogForm").onsubmit=create;
     $("#mpSearch").oninput=()=>{clearTimeout(filterDelay);filterDelay=setTimeout(()=>logs().catch(fail),280);};
     shifts().catch(fail);logs().catch(fail);
@@ -397,10 +504,15 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
         return;
       }
       case "user": return composer(true);
+      case "change-player": choose(null);return composer(true);
       case "search": if (target) choose(null); return $("#mpSearch").focus();
       case "exit": return composer(false);
       case "focus": return choose({id:row.target,name:row.username});
-      case "choose": return choose(suggestions[Number(button.dataset.index)]);
+      case "choose": {
+        const match=suggestions.find(u=>u.id===button.dataset.player);
+        if (match) choose(match);
+        return;
+      }
       case "edit": return edit(row);
       case "refresh": return Promise.all([shifts(),logs()]);
       case "more": return logs(true);
@@ -448,13 +560,16 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     try {await act(button);} catch(err){fail(err);}
     finally {button.disabled=false;}
   });
+  document.addEventListener("pointerdown",e=>{
+    if (pickerOpen && !e.target.closest("#mpUser,#mpResults")) closePicker();
+  });
   document.addEventListener("keydown",e=>{
     if (page!=="moderation" || dialog.open || e.repeat || !panel.getClientRects().length ||
         $("#actionModal")?.classList.contains("open")) return;
     const typing=e.target.matches("input,textarea,select,[contenteditable]");
     const ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     if (k==="escape") {
-      if ($("#mpResults").textContent) {lookup++;clearTimeout(searchDelay);$("#mpResults").replaceChildren();}
+      if (pickerOpen) closePicker();
       else if (!$("#mpLogForm").hidden) composer(false);
       return;
     }
@@ -477,6 +592,8 @@ window.createModeratorPanel = function ({access, call, toast, esc, showPage}) {
     clearTimeout(searchDelay);clearTimeout(filterDelay);clearInterval(tick);clearInterval(timer);
     dialog.close();dialog.replaceChildren();panel.replaceChildren();roles.replaceChildren();
     $("#panelLive").open=false;
+    livePlayers=[];rosterRequest=null;rosterUntil=0;rosterUnavailable=false;
+    matches=[];pickerOpen=false;activeIndex=-1;searchStatus="";
     dirty=false;selectedRole=null;
     target=last=shift=roleData=submitDialog=null;records=[];suggestions=[];
   }

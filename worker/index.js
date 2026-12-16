@@ -25,7 +25,10 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-const panel = moderation({ HttpError, sessionConfig, readJson, json });
+async function serverPlayers(env, guildId) {
+  return normalizePlayers(await erlcRequest(env, guildId, "/v1/server/players"));
+}
+const panel = moderation({ HttpError, sessionConfig, readJson, json, roster:serverPlayers });
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -1113,7 +1116,7 @@ async function handleApi(request, env, url) {
   }
   if (request.method === "GET" && url.pathname === "/api/players") {
     const session = await requireAccess(request, env);
-    return json({ players: normalizePlayers(await erlcRequest(env, session.guild.id, "/v1/server/players")) });
+    return json({ players: await serverPlayers(env, session.guild.id) });
   }
   if (request.method === "GET" && url.pathname === "/api/bans") {
     const session = await requireModerator(request, env);

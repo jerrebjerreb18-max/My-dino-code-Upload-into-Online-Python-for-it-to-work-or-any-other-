@@ -5,7 +5,7 @@ const validId = id => typeof id === "string" && /^[1-9]\d{0,14}$/.test(id);
 const validName = name => typeof name === "string" && /^[a-zA-Z0-9_]{1,20}$/.test(name);
 const clean = value => typeof value === "string" ? value.trim() : "";
 
-export function moderation({HttpError, sessionConfig, readJson, json}) {
+export function moderation({HttpError, sessionConfig, readJson, json, roster}) {
   function check(condition, message = "You don't have this panel permission.", status = 403) {
     if (!condition) throw new HttpError(status, message);
   }
@@ -80,7 +80,45 @@ export function moderation({HttpError, sessionConfig, readJson, json}) {
     } catch {}
     check(Array.isArray(users),"Roblox search is unavailable. Try again with the numeric user ID.",503);
     return users.filter(u => validId(String(u.id)) && validName(u.name) && (!byId || String(u.id) === query))
-      .map(u => ({id:String(u.id),name:u.name})).slice(0,10);
+      .map(u => ({id:String(u.id),name:u.name,displayName:clean(u.displayName).slice(0,64)||u.name})).slice(0,10);
+  }
+
+  // Roblox may return thumbnail rows in a different order or omit pending images.
+  // Match by account ID only. A preview failure must never block identity checks.
+  async function portraits(users, includeNames = false) {
+    if (!users.length) return [];
+    const ids = [...new Set(users.map(u=>u.id))];
+    const byId = new Map(users.map(user=>[user.id,{...user}]));
+    async function optional(url,options={}) {
+      try {
+        const response = await fetch(url,{...options,redirect:"manual",signal:AbortSignal.timeout(2200)});
+        if (response.ok) {
+          const data=(await response.json()).data;
+          if (Array.isArray(data)) return data;
+        }
+      } catch {}
+      return [];
+    }
+    const [heads,accounts]=await Promise.all([
+      optional("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=100x100&format=Png&isCircular=false&userIds="+ids.join(",")),
+      includeNames ? optional("https://users.roblox.com/v1/users",{
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({userIds:ids.map(Number),excludeBannedUsers:false})
+      }) : []
+    ]);
+    for (const account of accounts) {
+      const row=byId.get(String(account?.id));
+      if (row && validName(account.name)) {
+        row.name=account.name;
+        row.displayName=clean(account.displayName).slice(0,64)||row.name;
+      }
+    }
+    for (const head of heads) {
+      const row=byId.get(String(head?.targetId));
+      if (row && head.state==="Completed" && /^https:\/\/[a-z0-9-]+\.rbxcdn\.com\/[^\s\\]+$/i.test(head.imageUrl))
+        row.headshot=head.imageUrl;
+    }
+    return [...byId.values()];
   }
 
   async function shifts(sql, guild, user, can, body) {
@@ -179,8 +217,16 @@ export function moderation({HttpError, sessionConfig, readJson, json}) {
     const sql = (query,...args) => env.DB.prepare(query).bind(...args);
     if (url.pathname === "/api/panel/shifts") return json(await shifts(sql,guild,session.user,can,body));
     if (url.pathname === "/api/panel/logs") return json(await logs(sql,guild,session.user,can,url.searchParams,body));
-    if (url.pathname === "/api/panel/players" && !body)
-      return json({players:await players(clean(url.searchParams.get("q")))});
+    if (url.pathname === "/api/panel/players" && !body) {
+      if (url.searchParams.get("roster")==="1") {
+        check(session.canView,"Live roster access is required.");
+        const live=(await roster(env,guild)).filter(u=>validId(u.id)).slice(0,100)
+          .map(({id,name})=>({id,name}));
+        return json({players:await portraits(live,true)});
+      }
+      const matches=await players(clean(url.searchParams.get("q")));
+      return json({players:await portraits(matches)});
+    }
     throw new HttpError(404,"Unknown panel route.");
   }
   return {access,api};

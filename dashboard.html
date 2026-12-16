@@ -323,8 +323,8 @@
                   <label>Vote using<select id="seInteraction"><option value="button">Buttons</option><option value="reaction">Reactions</option></select></label>
                   <label>First reaction<select id="seEmoji"><option>✅</option><option>🚓</option><option>🗳️</option><option>👍</option><option>🚦</option><option>🙋</option></select></label>
                   <label>Automated startup<select id="seAuto"><option value="off">Off · Host starts manually</option><option value="on">On · Start at the vote target</option></select></label>
-                  <label id="seGoalField" hidden>Confirmations needed to start<input type="number" id="seGoal" min="1" max="999" step="1" value="10" inputmode="numeric">
-                    <small>Only the first answer counts. Each person counts once. Withdrawn votes do not count.</small></label>
+                  <label id="seGoalField" hidden>Minimum votes to start<input type="number" id="seGoal" min="1" max="999" step="1" value="10" inputmode="numeric">
+                    <small>Each person counts once. Withdrawn votes do not count. Use /session poll minimum_votes to change the target for one poll.</small></label>
                   <div id="seParticipant"><label>Temporary role for confirmed attendees<select id="seRole"></select></label>
                     <small>Choose a permission-free role below the bot. It needs Manage Roles and only removes roles it assigned.</small>
                   </div>
@@ -373,5 +373,5 @@
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm5" defer></script>
-<script src="dashboard-app.js?v=attendance-2" defer></script>
+<script src="dashboard-app.js?v=attendance-count-3" defer></script>
 </body></html>

@@ -350,8 +350,8 @@
     se("Status").dataset.error=String(error);
   }
   // Keep the setting in the existing guild-scoped question field for Worker compatibility.
-  const goalSuffix=/\n\[Auto-start: ([1-9][0-9]{0,2}) confirmations\]$/;
-  function autoNote(){return "\n[Auto-start: "+Number(se("Goal").value)+" confirmations]";}
+  const goalSuffix=/\n\[(?:Auto-start|Minimum): ([1-9][0-9]{0,2}) confirmations\]$/;
+  function autoNote(){return "\n["+(se("Auto").value==="on"?"Auto-start":"Minimum")+": "+Number(se("Goal").value)+" confirmations]";}
   // Store both messages atomically in the existing guild-scoped announcement.
   let pollDefaults={answers:["Yes","No"],hours:1};
   const hostingMark="\n[PM Hosting v1]\n";
@@ -373,14 +373,15 @@
     se("HostingMentions").hidden=ping!=="roles";
     se("HostingPingHint").hidden=ping==="none";
     se("Room").textContent=(1200-hostingMessage().length)+" characters remaining across both announcements and poll settings. Leave this message blank for attendance only.";
-    se("GoalField").hidden=se("Goal").disabled=!auto;
+    se("GoalField").hidden=se("Goal").disabled=!poll;
     se("Goal").required=auto;
     se("StartLabel").textContent=auto?"Automatic startup":"/session start";
-    se("Question").maxLength=auto?200-autoNote().length:200;
+    se("Question").maxLength=(auto||se("Goal").value)?200-autoNote().length:200;
     se("PollFields").hidden=!poll;
     se("Question").required=poll;
     se("Flow").textContent=poll?"Open voting with /session poll. Use /session start when ready to close voting and post the announcement.":"Use /session start to post the announcement directly.";
-    if(auto) se("Flow").textContent="Open voting with /session poll. The bot posts the startup announcement at "+se("Goal").value+" confirmations. Hosts can still use /session start early.";
+    if(auto) se("Flow").textContent="Open voting with /session poll. The bot posts the startup announcement at "+se("Goal").value+" confirmations.";
+    else if(poll && se("Goal").value) se("Flow").textContent="Open voting with /session poll. Use /session start once "+se("Goal").value+" people confirm.";
     se("Embed").hidden=!embed;
     se("Title").required=embed;
     se("Mentions").hidden=notify!=="roles";
@@ -402,7 +403,7 @@
       se("PollCard").classList.toggle("rich",!!body && rich);
       se("PollCard").style.borderColor=se("HostingColor").value;
       se("PollQuestion").textContent=se("Question").value.trim();
-      se("PollMode").textContent=(method==="reaction"?se("Emoji").value+" Reaction voting":"Button voting")+
+      se("PollMode").textContent=(method==="reaction"?se("Emoji").value+" Reaction voting":"Vote button")+(se("Goal").value?" · 0/"+se("Goal").value+" confirmed":"")+
         (auto?" · Automatic startup at "+se("Goal").value+" confirmations":" · Manual startup");
     }
     se("Audience").textContent=audience(notify,"Mentions");
@@ -440,8 +441,8 @@
     pollDefaults={answers:cfg.poll?.answers||["Yes","No"],hours:cfg.poll?.hours||1};
     const savedQuestion=cfg.poll?.question||"";
     const goal=savedQuestion.match(goalSuffix);
-    se("Auto").value=goal?"on":"off";
-    se("Goal").value=goal?.[1]||"10";
+    se("Auto").value=goal?.[0].includes("Auto-start:")?"on":"off";
+    se("Goal").value=goal?.[1]||(String(activeGuildId)==="1577055441702232146"?"5":"");
     se("Question").value=savedQuestion.replace(goalSuffix,"")||"Will you be joining this session?";
     for (const id of ["Hosts","Mentions","HostingMentions"]) {
       se(id).replaceChildren(...data.roles.map(role=>{
@@ -472,8 +473,8 @@
       payload.message=hostingMessage();
       if(payload.message.length>1200) return editorStatus("Shorten the announcements by "+(payload.message.length-1200)+" characters.",true);
       const q=payload.poll.question.trim();
-      if(!q || goalSuffix.test(q)) return editorStatus("Enter a question and use the automated startup setting for the vote target.",true);
-      if(se("Auto").value==="on"){
+      if(!q || goalSuffix.test(q)) return editorStatus("Enter a question and use the minimum votes field for the vote target.",true);
+      if(se("Auto").value==="on" || se("Goal").value){
         if(!se("Goal").reportValidity()) return;
         payload.poll.question=q+autoNote();
         if(payload.poll.question.length>200) return editorStatus("Shorten the question to leave room for the vote target.",true);

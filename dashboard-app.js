@@ -391,7 +391,21 @@
     se("Destination").textContent=se("Channel").selectedOptions[0]?.textContent || "No channel selected";
     const tags={server:currentAccess?.guildName,host:currentAccess?.user?.name,code:se("Code").value||"{code}",time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})};
     const expand=text=>text.replace(/\{(server|code|host|time)\}/g,(_,key)=>tags[key]||"");
-    se("Audience").textContent=notify==="roles" ? [...se("Mentions").querySelectorAll(":checked")].map(r=>"@"+r.parentElement.textContent).join(" ") : notify==="none"?"":"@"+notify;
+    const audience=(mode,id)=>mode==="roles" ? [...se(id).querySelectorAll(":checked")].map(r=>"@"+r.parentElement.textContent).join(" ") : mode==="none"?"":"@"+mode;
+    se("PollSample").hidden=!poll;
+    if(poll){
+      const body=se("HostingMessage").value.trim();
+      se("PollDestination").textContent=se("Destination").textContent;
+      se("PollAudience").textContent=body?audience(ping,"HostingMentions"):"";
+      se("PollHeading").textContent=body && rich?expand(se("HostingTitle").value):"";
+      se("PollBody").textContent=expand(body);
+      se("PollCard").classList.toggle("rich",!!body && rich);
+      se("PollCard").style.borderColor=se("HostingColor").value;
+      se("PollQuestion").textContent=se("Question").value.trim();
+      se("PollMode").textContent=(method==="reaction"?se("Emoji").value+" Reaction voting":"Button voting")+
+        (auto?" · Automatic startup at "+se("Goal").value+" confirmations":" · Manual startup");
+    }
+    se("Audience").textContent=audience(notify,"Mentions");
     se("Heading").textContent=embed?expand(se("Title").value):"";
     se("Card").classList.toggle("rich",embed);
     se("Card").style.borderColor=se("Color").value;

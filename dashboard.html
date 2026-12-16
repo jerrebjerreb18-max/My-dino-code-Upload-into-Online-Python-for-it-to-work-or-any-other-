@@ -29,8 +29,11 @@
 .se-chips{display:flex;gap:6px;flex-wrap:wrap}
 .se-chips button{font:600 .85rem monospace;color:var(--text);background:var(--panel2);padding:6px 9px;border:1px solid var(--line);border-radius:7px}
 .se-post{padding:16px;border-radius:12px;background:#1a1c24;color:#eef1f7;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-#seCard.rich{background:#242730;border-radius:5px;padding:12px 14px;border-left:4px solid}
-#seAudience:not(:empty){color:#b4bdff;margin-bottom:8px}
+#sePollSample{display:grid;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);min-width:0}
+#sePollQuestion{display:block;margin-top:8px}
+#sePollQuestion:first-child{margin-top:0}
+#seCard.rich,#sePollCard.rich{background:#242730;border-radius:5px;padding:12px 14px;border-left:4px solid}
+#seAudience:not(:empty),#sePollAudience:not(:empty){color:#b4bdff;margin-bottom:8px}
 .se-grid .se-step{color:var(--pm-lime);font:600 .85rem ui-monospace,monospace}
 .se-grid aside .form-card{max-height:calc(100svh - 36px);overflow-y:auto;scrollbar-width:thin}
 @media(max-width:980px){.se-grid aside .form-card{max-height:none;overflow-y:visible}}
@@ -318,6 +321,13 @@
             </fieldset>
             <aside>
               <article class="card form-card">
+                <section id="sePollSample" aria-label="Server poll preview" hidden>
+                  <p class="eyebrow">SERVER POLL PREVIEW</p>
+                  <p id="sePollDestination"></p>
+                  <p class="se-step">/session poll</p>
+                  <div class="se-post"><div id="sePollAudience"></div><div id="sePollCard"><strong id="sePollHeading"></strong><div id="sePollBody"></div><strong id="sePollQuestion"></strong></div></div>
+                  <small id="sePollMode"></small>
+                </section>
                 <p class="eyebrow">STARTUP ANNOUNCEMENT PREVIEW</p><p id="seDestination"></p>
                 <p class="se-step" id="seStartLabel">/session start</p>
                 <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div></div>
@@ -350,5 +360,5 @@
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm4" defer></script>
-<script src="dashboard-app.js?v=server-poll-1" defer></script>
+<script src="dashboard-app.js?v=server-preview-2" defer></script>
 </body></html>

@@ -352,8 +352,8 @@
   // Keep the setting in the existing guild-scoped question field for Worker compatibility.
   const goalSuffix=/\n\[Auto-start: ([1-9][0-9]{0,2}) confirmations\]$/;
   function autoNote(){return "\n[Auto-start: "+Number(se("Goal").value)+" confirmations]";}
-  function pollAnswers(){return se("Answers").value.split(/\r?\n/).map(a=>a.trim()).filter(Boolean);}
   // Store both messages atomically in the existing guild-scoped announcement.
+  let pollDefaults={answers:["Yes","No"],hours:1};
   const hostingMark="\n[PM Hosting v1]\n";
   function hostingMessage(){
     const embed=se("HostingFormat").value==="embed", ping=se("HostingPing").value;
@@ -361,7 +361,7 @@
     if(se("Poll").value!=="on" || !se("HostingMessage").value.trim()) return message;
     return message+hostingMark+[se("HostingFormat").value,se("HostingColor").value,ping,
       ping==="roles"?checkIds("HostingMentions").join(","):"",
-      embed?se("HostingTitle").value.trim():"",se("HostingCode").value.trim(),se("HostingMessage").value.trim()].join("\n");
+      embed?se("HostingTitle").value.trim():"","",se("HostingMessage").value.trim()].join("\n");
   }
   function sessionPreview(){
     const embed = se("Format").value==="embed", method=se("Interaction").value, notify=se("Ping").value;
@@ -372,14 +372,13 @@
     se("HostingTitle").required=poll && rich && !!se("HostingMessage").value.trim();
     se("HostingMentions").hidden=ping!=="roles";
     se("HostingPingHint").hidden=ping==="none";
-    se("HostingCode").disabled=!poll;
-    se("Room").textContent=(1200-hostingMessage().length)+" characters remaining across both announcements and hosting settings. Leave this message blank for attendance only.";
+    se("Room").textContent=(1200-hostingMessage().length)+" characters remaining across both announcements and poll settings. Leave this message blank for attendance only.";
     se("GoalField").hidden=se("Goal").disabled=!auto;
     se("Goal").required=auto;
     se("StartLabel").textContent=auto?"Automatic startup":"/session start";
     se("Question").maxLength=auto?200-autoNote().length:200;
     se("PollFields").hidden=!poll;
-    se("Question").required=se("Answers").required=poll;
+    se("Question").required=poll;
     se("Flow").textContent=poll?"Open voting with /session poll. Use /session start when ready to close voting and post the announcement.":"Use /session start to post the announcement directly.";
     if(auto) se("Flow").textContent="Open voting with /session poll. The bot posts the startup announcement at "+se("Goal").value+" confirmations. Hosts can still use /session start early.";
     se("Embed").hidden=!embed;
@@ -415,16 +414,14 @@
     se("HostingFormat").value=format||"embed";
     se("HostingColor").value=color||"#59b8ff";
     se("HostingPing").value=notify||"none";
-    se("HostingTitle").value=title||"{server} | Session Hosting";
-    se("HostingCode").value=code||"";
+    se("HostingTitle").value=(!title || title==="{server} | Session Hosting")?"{server} | Server Poll":title;
     se("HostingMessage").value=stored?lines.join("\n"):data.config?"":"Our Session Hosting Team is preparing to open a session.\n\nPlease confirm only if you can join. If you confirm and fail to attend without a valid reason, you may face moderation action.";
+    pollDefaults={answers:cfg.poll?.answers||["Yes","No"],hours:cfg.poll?.hours||1};
     const savedQuestion=cfg.poll?.question||"";
     const goal=savedQuestion.match(goalSuffix);
     se("Auto").value=goal?"on":"off";
     se("Goal").value=goal?.[1]||"10";
     se("Question").value=savedQuestion.replace(goalSuffix,"")||"Will you be joining this session?";
-    se("Answers").value=(cfg.poll?.answers||["Yes","No"]).join("\n");
-    se("Hours").value=String(cfg.poll?.hours||1);
     for (const id of ["Hosts","Mentions","HostingMentions"]) {
       se(id).replaceChildren(...data.roles.map(role=>{
         const label=document.createElement("label"), box=document.createElement("input");
@@ -441,13 +438,12 @@
     const revision=++sessionRevision;
     const payload={guildId,enabled:operation!=="disable",hosts:checkIds("Hosts"),mentions:checkIds("Mentions")};
     for (const id of sessionFields) payload[id.toLowerCase()]=se(id).value;
-    payload.poll=se("Poll").value==="on"?{question:se("Question").value,answers:pollAnswers(),hours:Number(se("Hours").value)}:null;
+    payload.poll=se("Poll").value==="on"?{question:se("Question").value,answers:pollDefaults.answers,hours:pollDefaults.hours}:null;
     if(!loading && payload.enabled && payload.poll) {
       const hosting=se("HostingMessage").value.trim();
-      if(hosting && se("HostingPing").value==="roles" && ![1,2,3,4,5].includes(checkIds("HostingMentions").length)) return editorStatus("Select 1 to 5 roles for Session Hosting.",true);
-      if(hosting && (hosting+se("HostingTitle").value).includes("{code}") && !se("HostingCode").value) return editorStatus("Enter the hosting join code or remove {code}.",true);
+      if(hosting && se("HostingPing").value==="roles" && ![1,2,3,4,5].includes(checkIds("HostingMentions").length)) return editorStatus("Select 1 to 5 roles for Server Poll.",true);
+      if(hosting && (hosting+se("HostingTitle").value).includes("{code}")) return editorStatus("Remove {code} from Server Poll. Join codes belong in the startup announcement.",true);
       if((payload.title+payload.message).includes("{code}") && !payload.code) return editorStatus("Enter the startup join code or remove {code}.",true);
-      if(hosting && !payload.code && (hosting+se("HostingTitle").value).includes("{code}")) payload.code=se("HostingCode").value.trim();
       payload.message=hostingMessage();
       if(payload.message.length>1200) return editorStatus("Shorten the announcements by "+(payload.message.length-1200)+" characters.",true);
       const q=payload.poll.question.trim();

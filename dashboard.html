@@ -291,29 +291,24 @@
                 <small id="sePingHint" hidden>The host and bot must both have permission to ping this audience.</small>
               </article>
               <article class="card form-card">
-                <h2>Session Hosting</h2>
+                <h2>Server Poll</h2>
                 <label>Before startup<select id="sePoll"><option value="on">Collect votes first</option><option value="off">Skip voting</option></select></label>
                 <div id="sePollFields" hidden>
                 <label>Format<select id="seHostingFormat"><option value="embed">Discord embed</option><option value="text">Plain text</option></select></label>
                 <div id="seHostingEmbed"><label>Title<input id="seHostingTitle" maxlength="120"></label><label>Accent<input id="seHostingColor" type="color" value="#59b8ff"></label></div>
                 <label>Message<textarea rows="5" id="seHostingMessage" maxlength="1200"></textarea></label>
-                <div class="se-chips" data-hosting aria-label="Insert a field"><button type="button">{server}</button><button type="button">{host}</button><button type="button">{time}</button><button type="button">{code}</button></div>
-                <label>Public join code (optional)<input id="seHostingCode" maxlength="20" pattern="[a-zA-Z0-9_\-]{1,20}" autocomplete="off" placeholder="Use {code} to include it in the post"></label>
-                <small>Never enter an API key here.</small>
-                <label>Notify on hosting<select id="seHostingPing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
+                <div class="se-chips" data-hosting aria-label="Insert a field"><button type="button">{server}</button><button type="button">{host}</button><button type="button">{time}</button></div>
+                <label>Notify on poll<select id="seHostingPing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
                 <div id="seHostingMentions" class="se-choices" hidden></div>
                 <small id="seHostingPingHint" hidden>The host and bot must both have permission to ping this audience.</small>
                 <small id="seRoom"></small>
                 <h3>Attendance</h3>
                   <label>Question<input id="seQuestion" maxlength="200"></label>
-                  <label>Answers, one per line<textarea id="seAnswers" rows="3" maxlength="336"></textarea></label>
-                  <small>Enter 2 to 6 answers, up to 55 characters each. Put the answer that confirms attendance first.</small>
                   <label>Vote using<select id="seInteraction"><option value="button">Buttons</option><option value="reaction">Reactions</option></select></label>
                   <label>First reaction<select id="seEmoji"><option>✅</option><option>🚓</option><option>🗳️</option><option>👍</option><option>🚦</option><option>🙋</option></select></label>
                   <label>Automated startup<select id="seAuto"><option value="off">Off · Host starts manually</option><option value="on">On · Start at the vote target</option></select></label>
                   <label id="seGoalField" hidden>Confirmations needed to start<input type="number" id="seGoal" min="1" max="999" step="1" value="10" inputmode="numeric">
                     <small>Only the first answer counts. Each person counts once. Withdrawn votes do not count.</small></label>
-                  <label>Voting window<select id="seHours"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24">24 hours</option></select></label>
                   <div id="seParticipant"><label>Temporary role for confirmed attendees<select id="seRole"></select></label>
                     <small>Choose a permission-free role below the bot. It needs Manage Roles and only removes roles it assigned.</small>
                   </div>
@@ -355,5 +350,5 @@
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm4" defer></script>
-<script src="dashboard-app.js?v=hosting-1" defer></script>
+<script src="dashboard-app.js?v=server-poll-1" defer></script>
 </body></html>

@@ -12,7 +12,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const privacy = read('privacy.html')
   if (!privacy.includes('</main>')) throw Error('Missing privacy policy content')
   const version = revision(privacy)
-  for (const [file,key] of [['policy-gate.js','const version'],['worker/index.js','const SITE_POLICY_VERSION']]) {
+  for (const [file,key] of [['policy-gate.js','const version']]) {
     const updated = read(file).replace(new RegExp(key+' = "[^"]+"'),key+' = "'+version+'"')
     if (!updated.includes(key+' = "'+version+'"')) throw Error('Missing version in '+file)
     writeFileSync(file,updated)

@@ -554,26 +554,54 @@ async function savedServerKey(env, guildId) {
   return tenantKey;
 }
 
+async function erlcFetch(path, key, options = {}) {
+  // The pinned Workers runtime supports "manual". Never forward server-key to a redirect.
+  try {
+    const response = await fetch(ERLC_API + path, {
+      ...options,
+      redirect: "manual",
+      headers: { ...(key ? { "server-key": key } : {}), accept: "application/json",
+        ...(options.body ? { "content-type": "application/json" } : {}) },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (response.status >= 300 && response.status < 400) {
+      throw new HttpError(502, "ER:LC returned a redirect. The dashboard stopped without forwarding the key.");
+    }
+    const data = parseJson(await response.text(), null);
+    return { status: response.status, ok: response.ok, data };
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (error?.name === "TimeoutError" || error?.name === "AbortError")
+      throw new HttpError(504, "ER:LC took too long to respond. Check the server status and try again.");
+    throw new HttpError(502, "The dashboard could not reach ER:LC. Check the server status and try again.");
+  }
+}
+
 async function erlcRequest(env, guildId, path, options = {}, overrideKey = "") {
   const record = overrideKey ? null : await savedServerKey(env, guildId);
   if (!overrideKey && !record) {
     throw new HttpError(503, "This Discord server has no ER:LC connection. Ask a server manager to connect it on the dashboard.");
   }
   const key = overrideKey || await decryptServerKey(env, record.value);
-  const response = await fetch(ERLC_API + path, {
-    ...options,
-    redirect: "error",
-    headers: { "server-key": key, accept: "application/json", ...(options.body ? { "content-type": "application/json" } : {}) },
-    signal: AbortSignal.timeout(15000),
-  });
-  const bodyText = await response.text();
-  if (!response.ok) {
-    const message = response.status === 401 || response.status === 403
-      ? "ER:LC denied the saved key or the API connection. Ask a server manager to check the connection."
-      : "ER:LC returned HTTP " + response.status + ". Try again later.";
-    throw new HttpError(502, message);
+  const { status, ok, data } = await erlcFetch(path, key, options);
+  // Only surface known causes. The upstream response can contain private details.
+  const code = Number(data?.code);
+  if (status === 429 || code === 4001) throw new HttpError(429, "ER:LC is rate limiting requests. Wait a moment before trying again.");
+  if (code === 3002) throw new HttpError(503, "This ER:LC server is offline. Join the private server in Roblox, then try again.");
+  if (code === 1001) throw new HttpError(503, "ER:LC could not reach the Roblox server. Check that the server is running.");
+  if (code === 2003 || code === 2005) throw new HttpError(503, "ER:LC requires the dashboard operator to check its application access (code " + code + ").");
+  if (code === 2004) throw new HttpError(403, "ER:LC has suspended API access for this key. Contact ER:LC support.");
+  if (code === 2001 || code === 2002) throw new HttpError(400, "ER:LC rejected the server key. Check that it is current and that you copied the whole key.");
+  if (code === 2000) throw new HttpError(502, "ER:LC did not receive a server key. Please contact the dashboard owner.");
+  if (!ok || (plainObject(data) && data.code != null && data.message)) {
+    if (status === 401 || status === 403) throw new HttpError(403, "ER:LC denied access. Check this server's API permissions.");
+    throw new HttpError(502, "ER:LC could not complete the request (HTTP " + status + "). Try again later.");
   }
-  return parseJson(bodyText, {});
+  if (path === "/v2/server" && (!plainObject(data) || typeof (data.Name ?? data.ServerName) !== "string"
+      || !(data.Name ?? data.ServerName).trim())) {
+    throw new HttpError(502, "ER:LC did not return valid server information. Check the server status and retry.");
+  }
+  return data ?? {};
 }
 
 function channelBits(guild, channel, member) {
@@ -865,6 +893,15 @@ async function botBridge(request, env) {
   if (typeof id !== "string" || !SNOWFLAKE.test(id)) throw new HttpError(400, "Select a valid Discord server.");
   if (body.action === "settings") {
     await fetchGuild(env, id);
+    // Signed deployment check only. No user key, server data or database writes.
+    if (body.verifyErlc === true && id === homeGuildId(env)) {
+      const probe = randomHex(16);
+      const cryptoReady = (await decryptServerKey(env, await encryptServerKey(env, probe))) === probe;
+      const upstream = await erlcFetch("/v2/server", "").catch(() => ({ status: 0 }));
+      // An unauthenticated request should reach ER:LC and return its missing-key code.
+      const erlcReachable = upstream.status === 403 && Number(upstream.data?.code) === 2000;
+      return json({ cryptoReady, erlcReachable, upstreamStatus: upstream.status });
+    }
     const [{ logChannels, rolePermissions }, botSettings] = await Promise.all([readGuildSettings(env, id), readBotSettings(env, id)]);
     const connected = Boolean(await savedServerKey(env,id));
     const session = connected ? await sessionConfig(env,id) : null;
@@ -1003,12 +1040,17 @@ async function handleApi(request, env, url) {
   if (request.method === "POST" && url.pathname === "/api/erlc/key") {
     const session = await requireSettings(request, env);
     const body = await readJson(request, 4096);
-    const key = String(body.server_key || "").trim();
+    const key = typeof body.server_key === "string" ? body.server_key.trim() : "";
     if (!key) throw new HttpError(400, "Paste your ER:LC private-server API key first.");
-    if (key.length > 512 || /[\r\n\u0000-\u001f]/.test(key)) throw new HttpError(400, "That does not look like a valid single-line API key.");
+    if (!/^[\x21-\x7e]{1,512}$/.test(key)) throw new HttpError(400, "Paste only the ER:LC server key, without spaces or formatting.");
     const server = await erlcRequest(env, session.guild.id, "/v2/server", {}, key);
-    const encrypted = await encryptServerKey(env, key);
-    await writePrivateSetting(env, "ERLC_SERVER_KEY:" + session.guild.id, encrypted);
+    try {
+      const encrypted = await encryptServerKey(env, key);
+      await writePrivateSetting(env, "ERLC_SERVER_KEY:" + session.guild.id, encrypted);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError(503, "ER:LC accepted the key, but the dashboard could not save it securely. Please contact the dashboard owner.");
+    }
     return json({ connected: true, server: serverSummary(server) });
   }
 

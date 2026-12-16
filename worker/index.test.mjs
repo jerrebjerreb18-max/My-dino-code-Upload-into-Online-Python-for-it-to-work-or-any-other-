@@ -287,3 +287,68 @@ test("ER:LC session editor requires a connected guild and admin and rejects mism
   assert.equal((await bridge({action:"settings",guild_id:HOME})).body.session,null);
   assert.equal((await web(owner,path,"PUT",{guildId:OTHER,enabled:false})).body.config,null);
 });
+
+test("Connect & test uses Workers-compatible redirect protection and never replaces a key after a failed check", async t => {
+  const {web, session, db} = fixture(t);
+  const admin = session(OWNER,"a");
+  const path = "/api/erlc/key?guild_id=" + HOME;
+  const connect = server_key => web(admin,path,"POST",{server_key});
+  const stored = () => db.raw.prepare("SELECT value FROM private_settings WHERE key=?").get("ERLC_SERVER_KEY:"+HOME).value;
+  assert.equal((await connect("home-key")).status,200);
+  const previous = stored();
+  assert.ok(!previous.includes("home-key"));
+  const fallback = globalThis.fetch;
+  let calls = 0, simulate;
+  globalThis.fetch = async (input, options) => {
+    if (new URL(input).hostname !== "api.erlc.gg") return fallback(input,options);
+    calls++;
+    assert.equal(String(input),"https://api.erlc.gg/v2/server");
+    assert.equal(options.redirect,"manual");
+    assert.equal(options.headers["server-key"],"replacement");
+    return simulate();
+  };
+  for (const bad of ["test key","test\u200bkey","a\nb", {}, 123]) assert.equal((await connect(bad)).status,400);
+  assert.equal(calls,0);
+  for (const [reply,status,reason] of [
+    [()=>Response.redirect("https://example.invalid/",307),502,/redirect/],
+    [()=>new Response("<html>challenge</html>"),502,/valid server/],
+    [()=>Response.json({code:2002,message:"replacement"},{status:403}),400,/rejected/],
+    [()=>Response.json({code:3002,message:"replacement"},{status:400}),503,/offline/],
+    [()=>Response.json({code:4001},{status:429}),429,/rate limiting/],
+    [()=>{throw new DOMException("replacement","TimeoutError");},504,/too long/],
+    [()=>{throw new TypeError("replacement");},502,/could not reach/],
+  ]) {
+    simulate=reply;
+    const result = await connect("replacement");
+    assert.equal(result.status,status);
+    assert.match(result.body.error,reason);
+    assert.doesNotMatch(result.body.error,/replacement/);
+    assert.equal(stored(),previous);
+  }
+  assert.equal(calls,7);
+  simulate=()=>Response.json({Name:"My server", CurrentPlayers:0, MaxPlayers:40});
+  const result = await connect("replacement");
+  assert.deepEqual(result.body,{connected:true,server:{name:"My server",players:0,maxPlayers:40}});
+  assert.notEqual(stored(),previous);
+  assert.ok(!stored().includes("replacement"));
+});
+
+test("signed deploy check exercises keyless ER:LC transport without sending stored credentials", async t => {
+  const {web,session,bridge} = fixture(t);
+  const admin = session(OWNER,"a");
+  await web(admin,"/api/erlc/key?guild_id="+HOME,"POST",{server_key:"home-key"});
+  const fallback=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async (input,options) => {
+    if (new URL(input).hostname!=="api.erlc.gg") return fallback(input,options);
+    calls++;
+    assert.equal(options.redirect,"manual");
+    assert.deepEqual(options.headers,{accept:"application/json"});
+    return Response.json({code:2000},{status:403});
+  };
+  const check={action:"settings",guild_id:HOME,verifyErlc:true};
+  assert.equal((await bridge(check,{origin})).status,403);
+  const result=await bridge(check);
+  assert.deepEqual(result.body,{cryptoReady:true,erlcReachable:true,upstreamStatus:403});
+  assert.equal(calls,1);
+});

@@ -231,11 +231,22 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Stage public website files only
+        run: |
+          mkdir -p public-site/.well-known
+          cp -- CNAME .nojekyll *.html *.css *.js wiki-guides.json wiki-planets.json public-site/
+          cp -- .well-known/security.txt public-site/.well-known/
+          cp -R -- assets public-site/
+          if find public-site -type f \( -iname '*.sql*' -o -iname '*.db*' -o -iname '*.dump' -o -iname '*.bak' -o -iname '.env*' \) | grep -q .; then
+            echo "Database or environment file in public assets"
+            exit 1
+          fi
+
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages-${{ github.run_attempt }}
-          path: .
+          path: public-site
 
       - name: Wait for the uploaded Pages artifact
         env:

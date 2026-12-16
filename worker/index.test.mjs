@@ -96,7 +96,7 @@ function fixture(t) {
     if (id !== HOME && id !== OTHER) return Response.json({}, { status: 404 });
     const roles = [
       { id, name: "@everyone", permissions: "3072" },
-      { id: ROLE, name: "Team Lead", permissions: "0" },
+      { id: ROLE, name: "Team Lead", permissions: "0", mentionable:true },
       { id: MANAGER_ROLE, name: "Server manager", permissions: "32" },
     ];
     if (!kind) return Response.json({ id, name: id === HOME ? "Home Discord" : "Other Discord", owner_id: OWNER, roles });
@@ -151,7 +151,7 @@ function fixture(t) {
     return { status: response.status, body: await response.json() };
   }
 
-  return { db, session, web, bridge, discordCalls, erlcCalls };
+  return { env, db, session, web, bridge, discordCalls, erlcCalls };
 }
 
 test("dashboard keys, access and private log settings stay within the selected Discord guild", async t => {
@@ -263,4 +263,27 @@ test("CommunityDesk settings work without ER:LC and keep ticket access admin-onl
   assert.equal((await bridge({ guild_id: HOME, action: "settings" })).body.botSettings.modules.leveling, true);
   assert.equal(erlcCalls.length, 0);
   assert.ok(discordCalls.every(call => call.method === "GET"));
+});
+
+test("ER:LC session editor requires a connected guild and admin and rejects mismatched or unsafe content", async t => {
+  const {web, bridge, session, env} = fixture(t);
+  env.DISCORD_BOT_TOKEN = " Bot " + testToken + " ";
+  const owner=session(OWNER,"a"), manager=session(MANAGER,"b");
+  const path="/api/erlc/session?guild_id=" + OTHER;
+  assert.equal((await web(owner,path)).status,409);
+  assert.equal((await web(owner,"/api/erlc/key?guild_id="+OTHER,"POST",{server_key:"other-key"})).status,200);
+  assert.equal((await web(manager,path)).status,403);
+  const data={guildId:OTHER,channel:PUBLIC,hosts:[ROLE],ping:"roles",mentions:[ROLE,ROLE],
+    format:"text",title:"",message:"{server} is open with {host} at {time}. Code {code}",color:"#ff5577",
+    code:"JOIN",interaction:"button",button:"Count me in",role:""};
+  for(const change of [{guildId:HOME},{channel:HOME_LOG},{hosts:[HOME]},{role:MANAGER_ROLE},{message:"@everyone"},
+    {ping:"here"},{message:"{secret}"},{interaction:"reaction"},{interaction:"wat"},{format:"embed",title:"Hi"}]){
+    assert.equal((await web(owner,path,"PUT",{...data,...change})).status,400, JSON.stringify(change));
+  }
+  assert.equal((await web(owner,path,"PUT",data)).status,200);
+  const cfg=(await web(owner,path)).body.config;
+  assert.deepEqual(cfg.mentions,[ROLE]);
+  assert.deepEqual((await bridge({action:"settings",guild_id:OTHER})).body.session,cfg);
+  assert.equal((await bridge({action:"settings",guild_id:HOME})).body.session,null);
+  assert.equal((await web(owner,path,"PUT",{guildId:OTHER,enabled:false})).body.config,null);
 });

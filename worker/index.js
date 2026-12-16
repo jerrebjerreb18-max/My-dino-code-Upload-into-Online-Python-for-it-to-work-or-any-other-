@@ -404,6 +404,7 @@ function accessSummary(session) {
     guilds: session.guilds,
     usesJoinCodes: session.isHome,
     canManageSettings: session.canManageSettings,
+    canConfigureSessions: session.isOwner || Boolean(guildPermissions(session.guild, session.member) & ADMINISTRATOR),
     commandPermissions,
   };
 }
@@ -577,7 +578,7 @@ async function erlcRequest(env, guildId, path, options = {}, overrideKey = "") {
 
 function channelBits(guild, channel, member) {
   let bits = guildPermissions(guild, member);
-  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS;
+  if (member.user.id === guild.owner_id || bits & ADMINISTRATOR) return VIEW_CHANNEL | SEND_MESSAGES | ARCHIVE_PERMISSIONS | (1n<<6n) | (1n<<17n);
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   function apply(deny, allow) {
     bits = (bits & ~deny) | allow;
@@ -599,7 +600,7 @@ function channelBits(guild, channel, member) {
   return bits;
 }
 
-async function settingsChoices(env, session) {
+async function settingsChoices(env, session, forSession = false) {
   const bot = await botRequest(env, "/users/@me");
   if (!SNOWFLAKE.test(bot.id || "")) throw new HttpError(503, "Could not verify the dashboard bot.");
   const guild = session.guild;
@@ -612,6 +613,25 @@ async function settingsChoices(env, session) {
     throw new HttpError(503, "Could not verify this Discord server's channels.");
   }
   const toOption = record => ({ id: record.id, name: String(record.name || "").slice(0, 100) });
+  if (forSession) {
+    const usable = guild.roles.filter(r => r.id !== guild.id && !r.managed && SNOWFLAKE.test(r.id || ""));
+    const position = Math.max(0, ...guild.roles.filter(r => member.roles.includes(r.id)).map(r => Number(r.position || 0)));
+    const canAssign = Boolean(guildPermissions(guild, member) & (ADMINISTRATOR | (1n << 28n)));
+    return {
+      roles: usable.map(r => ({...toOption(r), mentionable:!!r.mentionable})),
+      participants: usable.filter(r => canAssign && r.position < position && r.permissions === "0" &&
+        !session.rolePermissions[r.id]?.length && ![env.DISCORD_STAFF_ROLE_ID, env.DISCORD_HR_ROLE_ID].includes(r.id) &&
+        !channels.some(c => c.permission_overwrites?.some(o => o.id === r.id && permissionBits(o.allow)))).map(toOption),
+      channels: channels.flatMap(c => {
+        if (c.guild_id !== guild.id || ![0,5].includes(c.type) || !SNOWFLAKE.test(c.id || "") ||
+            !(channelBits(guild,c,session.member) & VIEW_CHANNEL)) return [];
+        const bits = channelBits(guild,c,member);
+        if ((bits & (VIEW_CHANNEL|SEND_MESSAGES)) !== (VIEW_CHANNEL|SEND_MESSAGES)) return [];
+        return [{...toOption(c), embed:!!(bits & (1n<<14n)), broadcast:!!(bits & (1n<<17n)),
+          react:!!(bits & (1n<<6n)) && !!(bits & (1n<<16n))}];
+      }),
+    };
+  }
   const eligible = channels.filter(channel => {
     if (channel.guild_id !== guild.id || channel.type !== 0 || !SNOWFLAKE.test(channel.id || "")) return false;
     const everybody = { user: { id: "" }, roles: [] };
@@ -635,6 +655,72 @@ async function settingsChoices(env, session) {
     })),
     staffRoles: guild.roles.filter(role => role.id !== guild.id && !role.managed && SNOWFLAKE.test(role.id || "")).map(toOption),
   };
+}
+
+// Discord session announcements are managed separately from the ER:LC server key.
+async function sessionConfig(env, guildId) {
+  const saved = parseJson((await privateSetting(env, "SESSION:" + guildId))?.value, null);
+  return plainObject(saved) && saved.guildId === guildId ? saved : null;
+}
+
+function cleanSession(body, guildId, choices) {
+  const bad = message => { throw new HttpError(400, message); };
+  const select = (value, list) => list.includes(value) ? value : bad("Choose a supported session option.");
+  const text = (value, limit, required = true) => {
+    if (typeof value !== "string" || value.trim().length > limit || (required && !value.trim()))
+      bad("Check your message and field lengths.");
+    if (/@(?:here|everyone)\b|<@[!&]?\d+>/i.test(value)) bad("Use the notification picker for mentions.");
+    if (/\{[^{}]*\}/.test(value.replace(/\{(server|host|code|time)\}/g, ""))) bad("Use only {server}, {host}, {code} or {time}.");
+    return value.trim();
+  };
+  const ids = (values, options) => {
+    if (!Array.isArray(values) || values.length > 5 || values.some(id => !options.some(o => o.id === id)))
+      bad("Select up to five roles belonging to this server.");
+    return [...new Set(values)];
+  };
+  const channel = choices.channels.find(c => c.id === body.channel);
+  if (!channel) bad("Choose a channel you and the bot can see where the bot can post.");
+  const format = select(body.format, ["text", "embed"]);
+  const ping = select(body.ping, ["none", "roles", "everyone", "here"]);
+  const interaction = select(body.interaction, ["none", "button", "reaction"]);
+  const hosts = ids(body.hosts, choices.roles);
+  const mentions = ping === "roles" ? ids(body.mentions, choices.roles) : [];
+  if (ping === "roles" && !mentions.length) bad("Choose at least one role to notify.");
+  if (format === "embed" && !channel.embed) bad("Give the bot Embed Links in this channel, or use plain text.");
+  if (interaction === "reaction" && !channel.react) bad("Give the bot Add Reactions and Read Message History here.");
+  if (!channel.broadcast && (["everyone","here"].includes(ping) ||
+      mentions.some(id => !choices.roles.find(r => r.id === id)?.mentionable)))
+    bad("The bot needs permission to mention that audience in this channel.");
+  const role = interaction === "none" ? "" : body.role || "";
+  if (role && (hosts.includes(role) || !choices.participants.some(r => r.id === role)))
+    bad("Choose a separate, unprivileged participant role below the bot.");
+  const code = body.code || "";
+  if (typeof code !== "string" || (code && !/^[a-zA-Z0-9_-]{1,20}$/.test(code))) bad("Enter a public join code, never the API key.");
+  const title = format === "embed" ? text(body.title, 120) : "";
+  const message = text(body.message, 1200);
+  if ((title + message).includes("{code}") && !code) bad("Set a public join code or remove {code}.");
+  if (typeof body.color !== "string" || !/^#[a-f0-9]{6}$/i.test(body.color)) bad("Choose an embed color.");
+  const button = interaction === "button" ? text(body.button, 50) : "";
+  const emoji = interaction === "reaction" ? select(body.emoji, ["✅","🚓","🗳️","👍","🚦","🙋"]) : "";
+  return {guildId, channel:channel.id, hosts, format, title, message, color:body.color, code,
+    ping, mentions, interaction, role, button, emoji};
+}
+
+async function editSession(request, env) {
+  const session = await requireSettings(request, env);
+  const {guild, member, isOwner} = session;
+  if (!isOwner && !(guildPermissions(guild, member) & ADMINISTRATOR))
+    throw new HttpError(403, "A Discord administrator must configure session posts and roles.");
+  if (!(await savedServerKey(env, guild.id))) throw new HttpError(409, "Connect ER:LC for this server first.");
+  const choices = await settingsChoices(env, session, true);
+  let config = await sessionConfig(env, guild.id);
+  if (request.method === "PUT") {
+    const body = await readJson(request, 10000);
+    if (body.guildId !== guild.id) throw new HttpError(400, "The selected server changed. Reload this editor.");
+    config = body.enabled === false ? null : cleanSession(body, guild.id, choices);
+    await writePrivateSetting(env, "SESSION:" + guild.id, JSON.stringify(config));
+  }
+  return json({config, ...choices});
 }
 
 async function readBotSettings(env, guildId) {
@@ -720,6 +806,8 @@ async function dashboardSettings(request, env) {
     if (Object.keys(body.logChannels).some(key => !LOG_CHANNELS.includes(key))) {
       throw new HttpError(400, "Choose a supported log category.");
     }
+    const participant = (await sessionConfig(env, session.guild.id))?.role;
+    if (participant && rolePermissions[participant]?.length) throw new HttpError(400, "A session participant role cannot receive dashboard access.");
     logChannels = updatedLogChannels;
     await writePrivateSetting(env, "GUILD_SETTINGS:" + session.guild.id, JSON.stringify({ rolePermissions, logChannels }));
   }
@@ -777,8 +865,12 @@ async function botBridge(request, env) {
   if (typeof id !== "string" || !SNOWFLAKE.test(id)) throw new HttpError(400, "Select a valid Discord server.");
   if (body.action === "settings") {
     await fetchGuild(env, id);
-    const [{ logChannels }, botSettings] = await Promise.all([readGuildSettings(env, id), readBotSettings(env, id)]);
-    return json({ logChannels, botSettings });
+    const [{ logChannels, rolePermissions }, botSettings] = await Promise.all([readGuildSettings(env, id), readBotSettings(env, id)]);
+    const connected = Boolean(await savedServerKey(env,id));
+    const session = connected ? await sessionConfig(env,id) : null;
+    if (session?.role && rolePermissions[session.role]?.length)
+      session.invalidRole = true;
+    return json({ logChannels, botSettings, erlcConfigured: connected, session });
   }
   const actorId = body.actor_id;
   if (typeof actorId !== "string" || !SNOWFLAKE.test(actorId)) throw new HttpError(400, "The bot request has no Discord actor.");
@@ -831,6 +923,7 @@ async function handleApi(request, env, url) {
     const erlcConfigured = session.canView && Boolean(await savedServerKey(env, session.guild.id));
     return json({ ...accessSummary(session), erlcConfigured });
   }
+  if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/erlc/session") return editSession(request, env);
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/settings") return dashboardSettings(request, env);
   if (["GET", "PUT"].includes(request.method) && url.pathname === "/api/bot/settings") return botSettings(request, env);
 

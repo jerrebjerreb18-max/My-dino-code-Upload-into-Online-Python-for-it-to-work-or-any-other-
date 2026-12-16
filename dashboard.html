@@ -9,6 +9,30 @@
 .dashboard-switch [aria-pressed="true"]{border-color:var(--lime);color:var(--lime);background:#26331f}
 .bot-shortcuts{margin:0 0 16px}
 #erlcOverviewContent>.api-card{margin-bottom:16px}
+
+#sessionEditor [hidden]{display:none!important}
+.se-grid {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:20px}
+.se-grid fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:16px}
+.se-grid aside{position:sticky;top:18px;min-width:0}
+.se-grid .form-card h2,.se-grid p{margin:0}
+.se-grid .form-card{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.se-grid label{display:grid;gap:6px;min-width:0;font-size:.88rem;font-weight:600}
+.se-grid :is(input:not([type=checkbox]),textarea,select,summary){width:100%;min-width:0;max-width:100%;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:42px;padding:10px;font:inherit;box-sizing:border-box}
+.se-grid select,.se-grid summary,.se-chips button{cursor:pointer}
+.se-grid textarea{resize:vertical;line-height:1.55}
+.se-grid small,#seStatus{color:var(--muted);line-height:1.5}
+#seEmbed{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:10px}
+.se-choices{max-height:180px;overflow:auto;display:grid;gap:6px;padding:8px 0}
+.se-choices label{display:flex;align-items:center;padding:5px;cursor:pointer}
+.se-choices input{width:18px;height:18px}
+.se-chips{display:flex;gap:6px;flex-wrap:wrap}
+.se-chips button{font:600 .85rem monospace;color:var(--text);background:var(--panel2);padding:6px 9px;border:1px solid var(--line);border-radius:7px}
+.se-post{padding:16px;border-radius:12px;background:#1a1c24;color:#eef1f7;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+#seCard.rich{background:#242730;border-radius:5px;padding:12px 14px;border-left:4px solid}
+#seAudience:not(:empty){color:#b4bdff;margin-bottom:8px}
+#seAction:not(:empty){margin-top:12px;display:inline-block;background:#4752c4;color:white;font-weight:600;padding:5px 12px;border-radius:7px}
+#seStatus[data-error=true]{color:#ff9090}
+@media(max-width:980px){.se-grid{grid-template-columns:minmax(0,1fr)}.se-grid aside{position:static}}
 </style>
   <link rel="stylesheet" href="site-navigation.css?v=wiki">
   <script src="policy-gate.js?v=wiki"></script>
@@ -122,7 +146,7 @@
 @media (max-width: 800px) {
   .pm-dashboard .app { grid-template-columns: minmax(0, 1fr); }
   .pm-dashboard .sidebar { max-width: 86vw; overflow: auto; }
-  .pm-dashboard .sidebar:not(.open) { visibility: hidden; }
+  .pm-dashboard .sidebar:not(.open) { visibility: hidden; pointer-events: none; transition: none; }
   .pm-dashboard .topbar { min-height: 4rem; }
 }
 </style>
@@ -166,6 +190,7 @@
         <button class="nav-item" data-page="server"><span class="nav-icon">⌁</span>Live server<span class="badge" id="navPlayers">—</span></button>
         <button class="nav-item" data-page="moderation"><span class="nav-icon">◈</span>Moderation</button>
         <button class="nav-item" data-page="bans"><span class="nav-icon">▤</span>Ban records</button>
+        <button class="nav-item" data-page="sessions" id="sessionNav" hidden><span class="nav-icon">◷</span>Sessions</button>
         <button class="nav-item" data-page="commands"><span class="nav-icon">⌘</span>Command library<span class="badge" id="commandCount">—</span></button>
         <button class="nav-item" data-page="connection" id="serverConnectionNav" hidden><span class="nav-icon">↗</span>Connect ER:LC</button>
       </div>
@@ -227,6 +252,50 @@
       </section>
       <section class="page" id="page-commands" data-title="Command library"><div class="page-head"><div><h1>Command library</h1><p class="sub">Open the tools available to you in this server.</p></div><input class="search" id="commandSearch" aria-label="Find a command" placeholder="Find a command…"></div><div class="library-grid" id="commandLibrary"></div></section>
       <section class="page" id="page-staff-access" data-title="Staff access"><div class="page-head"><div><p class="eyebrow">DISCORD / MODERATOR ACCESS</p><h1>Staff access</h1><p class="sub">Create a join code and review requests from Discord members.</p></div><button class="btn" id="refreshRequests" type="button">↻ Refresh requests</button></div><div class="grid staff-access-grid"><article class="card form-card"><h3>Moderator join code</h3><p>Share it privately. It expires in 7 days, allows up to 50 requests, and still needs your approval.</p><div id="activeCode" class="gate-status">No active code is shown. Create one to invite staff.</div><div class="gate-actions"><button class="btn primary" id="createJoinCode" type="button">Generate code</button><button class="btn danger" id="revokeJoinCode" type="button">Revoke code</button></div><p class="hint">The code is stored as a hash. You can view it only once when it is generated.</p></article><article class="card"><div class="card-title"><h3>Pending requests</h3><span class="request-count" id="requestCount">—</span></div><div id="pendingRequests"><div class="empty">Load requests to review access.</div></div></article><article class="card staff-approved"><div class="card-title"><h3>Approved moderators</h3><span class="muted">Role checks still apply to sensitive actions</span></div><div id="approvedMembers"><div class="empty">Load requests to review approved access.</div></div></article></div></section>
+      <section id="page-sessions" class="page" data-title="Sessions">
+        <div class="page-head"><div><h1>Sessions</h1><p class="sub">Set up <strong>/session start</strong> for this Discord server. Changes apply to the next post.</p></div></div>
+        <form id="sessionEditor">
+          <div class="se-grid">
+            <fieldset disabled id="seFields">
+              <article class="card form-card">
+                <h2>Posting access</h2>
+                <label>Post in<select id="seChannel" required></select></label>
+                <details><summary id="seHostsSummary">Administrators only</summary><div id="seHosts" class="se-choices"></div></details>
+                <small>Administrators can always start and end sessions. Choose up to five extra host roles.</small>
+              </article>
+              <article class="card form-card">
+                <h2>Announcement</h2>
+                <label>Format<select id="seFormat"><option value="embed">Discord embed</option><option value="text">Plain text</option></select></label>
+                <div id="seEmbed"><label>Title<input id="seTitle" maxlength="120"></label><label>Accent<input id="seColor" type="color" value="#59b8ff"></label></div>
+                <label>Message<textarea rows="5" id="seMessage" maxlength="1200" required></textarea></label>
+                <div class="se-chips" aria-label="Insert a field"><button type="button">{server}</button><button type="button">{host}</button><button type="button">{time}</button><button type="button">{code}</button></div>
+                <label>Public join code (optional)<input id="seCode" maxlength="20" pattern="[a-zA-Z0-9_\-]{1,20}" autocomplete="off" placeholder="Use {code} to include it in the post"></label>
+                <small>Never enter an API key here.</small>
+              </article>
+              <article class="card form-card">
+                <h2>Notifications &amp; signups</h2>
+                <label>Notify<select id="sePing"><option value="none">No ping</option><option value="roles">Selected roles</option><option value="here">@here</option><option value="everyone">@everyone</option></select></label>
+                <div id="seMentions" class="se-choices" hidden></div>
+                <small id="sePingHint" hidden>The host and bot must both have permission to ping this audience.</small>
+                <label>How members join<select id="seInteraction"><option value="button">Button</option><option value="reaction">Reaction</option><option value="none">Announcement only</option></select></label>
+                <label>Button label<input id="seButton" maxlength="50"></label>
+                <label>Reaction<select id="seEmoji"><option>✅</option><option>🚓</option><option>🗳️</option><option>👍</option><option>🚦</option><option>🙋</option></select></label>
+                <div id="seParticipant"><label>Temporary participant role<select id="seRole"></select></label>
+                <small>Choose a permission-free role below the bot. The bot needs Manage Roles and only removes roles it added.</small></div>
+              </article>
+            </fieldset>
+            <aside>
+              <article class="card form-card">
+                <p class="eyebrow">DISCORD PREVIEW</p><p id="seDestination"></p>
+                <div class="se-post"><div id="seAudience"></div><div id="seCard"><strong id="seHeading"></strong><div id="seBody"></div></div><span id="seAction"></span></div>
+                <p class="muted">Saving won’t send a message. Hosts can use <strong>/session start</strong> to post, <strong>/session status</strong> to see attendance and <strong>/session end</strong> to close.</p>
+                <div class="hero-actions"><button class="btn primary" type="submit" id="seSave" disabled>Save session</button><button class="btn" type="button" id="seDisable" hidden>Disable new posts</button></div>
+                <p role="status" id="seStatus"></p>
+              </article>
+            </aside>
+          </div>
+        </form>
+      </section>
       <section class="page" id="page-connection" data-title="Connect ER:LC"><div class="page-head"><div><p class="eyebrow">OWNER SETUP / ER:LC PRIVATE SERVER</p><h1>Connect your server.</h1><p class="sub">Paste the private-server API key once for this Discord server.</p></div></div><div class="api-connect-layout"><article class="card api-connect-card"><h2>ER:LC API key</h2><p>Copy the key from your ER:LC private server settings, paste it below, then select Connect &amp; test.</p><div class="api-key-field"><label for="apiServerKey">Private-server API key</label><input id="apiServerKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Paste your ER:LC API key"></div><div class="api-connect-actions"><button class="btn primary" id="connectErlcButton" type="button">Connect &amp; test</button><span class="muted">Manage Server is required to connect or replace this key.</span></div><p class="api-connect-status" id="apiConnectionStatus" role="status" aria-live="polite">Your key is never shown again after a successful connection.</p></article><div class="api-key-safety"><strong>Private by design.</strong> The key is sent to the private API over HTTPS, validated before encrypted server-side storage, and never returned to the browser or written to Discord logs. A failed key will not replace an existing working key.</div></div></section>
     </div>
   </main>
@@ -246,5 +315,5 @@
 <aside class="cookie-notice" id="cookie-notice" role="region" aria-label="Cookie and storage choices" aria-describedby="cookie-notice-copy" hidden><div class="cookie-notice-copy"><p class="cookie-notice-kicker">PRIVACY CHOICES</p><p id="cookie-notice-copy">We do not use analytics or advertising trackers. You can choose whether to remember dashboard preferences. Read our <a href="cookies.html">Cookies and browser storage policy</a>.</p></div><div class="cookie-notice-actions"><button class="cookie-button cookie-button-primary" type="button" data-cookie-choice="preferences">Accept preferences</button><button class="cookie-button cookie-button-secondary" type="button" data-cookie-choice="essential">Essential only</button></div></aside>
 <script src="cookie-notice.js"></script>
 <script src="dashboard-config.js"></script>
-<script src="dashboard-app.js" defer></script>
+<script src="dashboard-app.js?v=erlc-sessions-1" defer></script>
 </body></html>

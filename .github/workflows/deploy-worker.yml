@@ -99,6 +99,8 @@ jobs:
           const bot = await botResponse.json();
           if (String(bot.id || "") !== clientId) throw new Error("DISCORD_BOT_TOKEN belongs to a different Discord application than DISCORD_OAUTH_CLIENT_ID.");
 
+          const installed = await fetch("https://discord.com/api/v10/users/@me/guilds?limit=200", { headers, signal: AbortSignal.timeout(12000) });
+          if (!installed.ok || !Array.isArray(await installed.json())) throw new Error("Discord refused the same bot server-list request used by sign-in (HTTP " + installed.status + ").");
           const guildResponse = await fetch("https://discord.com/api/v10/guilds/" + guildId, { headers, signal: AbortSignal.timeout(12000) });
           if (!guildResponse.ok) {
             throw new Error("The bot token is valid, but Discord denied access to configured server " + guildId + " (HTTP " + guildResponse.status + "). Reinvite the correct bot and confirm DISCORD_GUILD_ID.");

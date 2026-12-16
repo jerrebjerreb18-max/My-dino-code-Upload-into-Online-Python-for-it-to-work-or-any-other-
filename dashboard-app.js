@@ -12,7 +12,7 @@
   let activeGuildId = "";
   const sections = {
     bot: new Set(["bot", "roles", "shifts", "staff-access"]),
-    erlc: new Set(["overview", "server", "moderation", "bans", "commands", "connection"]),
+    erlc: new Set(["overview", "server", "moderation", "bans", "commands", "sessions", "connection"]),
   };
   const initialMode = new URLSearchParams(location.search).get("workspace");
   let dashboardMode = ["bot", "erlc"].includes(initialMode) ? initialMode
@@ -151,6 +151,7 @@
     throw new Error("Unknown dashboard request.");
   };
   const commands = [
+    {name:"Host a session", cmd:"/session", desc:"Set up /session start, /session status and /session end for this server.", access:"Administrator", page:"sessions", permission:"canConfigureSessions"},
     {name:"Connect ER:LC", cmd:"/server connect", desc:"Connect this server's ER:LC private-server API key.", access:"Manage Server", page:"connection", focus:"#apiServerKey", permission:"canManageSettings"},
     {name:"Server status", cmd:"/server status", desc:"View the live server and capacity.", access:"Members", page:"server"},
     {name:"Live players", cmd:"/server players", desc:"View the current player roster.", access:"Members", page:"server"},
@@ -166,6 +167,7 @@
     if (!sections[dashboardMode].has(name)) name = landing;
     if(currentAccess&&((name==="moderation"||name==="bans")&&!currentAccess.canModerate)){name="overview";toast("This page requires the Discord Staff role.","error");}
     if(currentAccess&&name==="staff-access"&&(!currentAccess.isOwner || currentAccess.usesJoinCodes===false)){name="bot";}
+    if(name==="sessions"&&!currentAccess?.canConfigureSessions) name="overview";
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
     if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="bot";toast("Manage Server is required to change this server’s settings.","error");}
     if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured) {
@@ -177,6 +179,7 @@
     history.replaceState(null,"","#"+(name==="overview"?"dashboard":name));
     $("#sidebar").classList.remove("open");
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
+    if(name==="sessions") editSession();
     if(name==="roles") loadSettings();
     if(name==="bot" && currentAccess?.canManageSettings) loadBotSettings();
   }
@@ -192,6 +195,7 @@
     $("#erlcOverviewContent").hidden = !connected;
     $("nav [data-page='overview']").hidden = !connected && currentAccess.canManageSettings;
     if (!connected) $("#apiConnectionStatus").textContent = "";
+    $("#sessionNav").hidden=!connected || !currentAccess.canConfigureSessions;
     $("#serverConnectionNav").hidden = !currentAccess.canManageSettings;
     $("#ownerConnectButton").hidden = !currentAccess.canManageSettings;
     $$("nav [data-page='server'], nav [data-page='moderation'], nav [data-page='bans'], nav [data-page='commands']")
@@ -301,6 +305,96 @@
     if (shiftLink.hidden) shiftLink.removeAttribute("href");
     else shiftLink.href = "https://discord.com/channels/" + activeGuildId;
   }
+
+  const se = id => document.getElementById("se"+id);
+  const checkIds = name => [...se(name).querySelectorAll(":checked")].map(el=>el.value);
+  const sessionFields = ["Channel","Format","Title","Message","Color","Code","Ping","Interaction","Button","Emoji","Role"];
+  let editingGuild = "", sessionRevision = 0;
+  function editorStatus(message,error=false){
+    se("Status").textContent=message;
+    se("Status").dataset.error=String(error);
+  }
+  function sessionPreview(){
+    const embed = se("Format").value==="embed", method=se("Interaction").value, notify=se("Ping").value;
+    se("Embed").hidden=!embed;
+    se("Title").required=embed;
+    se("Mentions").hidden=notify!=="roles";
+    se("PingHint").hidden=notify==="none";
+    se("Button").parentElement.hidden=method!=="button";
+    se("Button").required=method==="button";
+    se("Emoji").parentElement.hidden=method!=="reaction";
+    se("Participant").hidden=method==="none";
+    const hostNames=[...se("Hosts").querySelectorAll(":checked")].map(c=>c.parentElement.textContent);
+    se("HostsSummary").textContent=hostNames.length?"Host roles · "+hostNames.join(", "):"Host roles · Administrators only";
+    se("Destination").textContent=se("Channel").selectedOptions[0]?.textContent || "No channel selected";
+    const tags={server:currentAccess?.guildName,host:currentAccess?.user?.name,code:se("Code").value||"{code}",time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})};
+    const expand=text=>text.replace(/\{(server|code|host|time)\}/g,(_,key)=>tags[key]||"");
+    se("Audience").textContent=notify==="roles" ? [...se("Mentions").querySelectorAll(":checked")].map(r=>"@"+r.parentElement.textContent).join(" ") : notify==="none"?"":"@"+notify;
+    se("Heading").textContent=embed?expand(se("Title").value):"";
+    se("Card").classList.toggle("rich",embed);
+    se("Card").style.borderColor=se("Color").value;
+    se("Body").textContent=expand(se("Message").value)+(method==="reaction"?"\n\nReact with "+se("Emoji").value+" to join. Remove your reaction to leave.":"")+(method!=="none"&&se("Role").value?"\nJoining adds the participant role until the session ends.":"");
+    se("Action").textContent=method==="button"?se("Button").value:method==="reaction"?se("Emoji").value:"";
+  }
+  function showSession(data) {
+    const cfg=data.config || {format:"embed",title:"{server} is open",message:"Join {host} for a new ER:LC session. We start at {time}.",color:"#59b8ff",ping:"none",interaction:"button",button:"Count me in",emoji:"✅"};
+    se("Channel").replaceChildren(new Option("Choose a Discord channel",""),...data.channels.map(c=>new Option("#"+c.name,c.id)));
+    se("Role").replaceChildren(new Option("Track attendance only",""),...data.participants.map(r=>new Option(r.name,r.id)));
+    for(const id of sessionFields) {
+      const field=se(id);
+      field.value=cfg[id.toLowerCase()]||"";
+      if(id==="Button" && !field.value) field.value="Count me in";
+      if(id==="Title" && !field.value) field.value="{server} is open";
+      if(field.tagName==="SELECT" && field.selectedIndex<0) field.selectedIndex=0;
+    }
+    for (const id of ["Hosts","Mentions"]) {
+      se(id).replaceChildren(...data.roles.map(role=>{
+        const label=document.createElement("label"), box=document.createElement("input");
+        box.type="checkbox"; box.value=role.id; box.checked=!!cfg[id.toLowerCase()]?.includes(role.id);
+        label.append(box,role.name); return label;
+      }));
+    }
+    se("Disable").hidden=!data.config;
+    sessionPreview();
+  }
+  async function editSession(operation="load") {
+    const guildId=activeGuildId, loading=operation==="load";
+    if(!currentAccess?.canConfigureSessions || !guildId || (!loading && (editingGuild!==guildId || se("Save").disabled))) return;
+    const revision=++sessionRevision;
+    const payload={guildId,enabled:operation!=="disable",hosts:checkIds("Hosts"),mentions:checkIds("Mentions")};
+    for (const id of sessionFields) payload[id.toLowerCase()]=se(id).value;
+    if(loading) resetSession();
+    se("Fields").disabled=se("Save").disabled=se("Disable").disabled=true;
+    editorStatus(loading?"Loading session settings…":"Saving…");
+    try {
+      const data=await request("/api/erlc/session",sessionToken,loading?"GET":"PUT",loading?undefined:payload,guildId);
+      if(guildId!==activeGuildId || revision!==sessionRevision) return;
+      showSession(data);
+      editingGuild=guildId;
+      editorStatus(loading?(data.config?"Saved setup loaded.":"Save once to enable hosting."):(data.config?"Saved. Hosts can use /session start in Discord.":"New session posts are disabled."));
+    } catch (error) {
+      if(revision===sessionRevision && error.name!=="AbortError") editorStatus(error.message,true);
+    } finally {
+      if(revision===sessionRevision && editingGuild===activeGuildId && editingGuild) se("Fields").disabled=se("Save").disabled=se("Disable").disabled=false;
+    }
+  }
+  function resetSession() {
+    editingGuild="";
+    $("#sessionEditor").reset();
+    editorStatus("");
+    for(const id of ["Channel","Role","Mentions","Hosts"]) se(id).replaceChildren();
+    se("Disable").hidden=true;
+    se("Fields").disabled=se("Save").disabled=true;
+    sessionPreview();
+  }
+  $("#sessionEditor").addEventListener("input", sessionPreview);
+  $("#sessionEditor").addEventListener("submit",e=>{ e.preventDefault(); editSession("save"); });
+  se("Disable").addEventListener("click",()=>editSession("disable"));
+  for (const chip of $$(".se-chips button")) chip.addEventListener("click",()=>{
+    const field=se("Message");
+    field.setRangeText(chip.textContent,field.selectionStart,field.selectionEnd,"end");
+    field.focus(); sessionPreview();
+  });
 
   function showSettings(data) {
     const roles = Array.isArray(data.roles) ? data.roles : [];
@@ -480,6 +574,8 @@
         return_to:returnTo.href,turnstile_token:token,policy_version:window.PM_POLICY.version,
       });
       resetCaptcha("login");
+      if (dashboardMode==="erlc" && location.hash==="#sessions") sessionStorage.setItem("pm_open_sessions","1");
+      else sessionStorage.removeItem("pm_open_sessions");
       sessionStorage.setItem("pm_login_flow_started","1");
       window.location.assign(result.url);
     }catch(error){resetCaptcha("login");button.textContent="Verify to continue with Discord";gateMessage(error.message,true);}
@@ -546,6 +642,7 @@
       const guildId = picker.value;
       if (!guildId || guildId === activeGuildId) return;
       workspaceRequests.abort();
+      sessionRevision++; resetSession();
       workspaceRequests = new AbortController();
       for (const node of $$("[data-workspace-picker]")) node.disabled = true;
       closeModal();
@@ -593,7 +690,9 @@
     sessionStorage.removeItem("pm_login_flow_started");
     if(returned){
       sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);
-      history.replaceState(null,"",location.pathname+location.search);
+      const resumeSessions=loginFlow && dashboardMode==="erlc" && sessionStorage.getItem("pm_open_sessions")==="1";
+      sessionStorage.removeItem("pm_open_sessions");
+      history.replaceState(null,"",location.pathname+location.search+(resumeSessions?"#sessions":""));
     }
     if (!returned) sessionToken=sessionStorage.getItem("pm_discord_session")||"";
     if(sessionToken&&!loginFlow){showEntryGate();return;}

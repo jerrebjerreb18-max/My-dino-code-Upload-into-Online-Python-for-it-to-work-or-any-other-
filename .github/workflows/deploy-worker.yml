@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - "worker/**"
+      - "privacy.html"
+      - ".github/pm-updates/policy.mjs"
       - ".github/workflows/deploy-worker.yml"
 
 permissions:
@@ -122,6 +124,9 @@ jobs:
           wranglerVersion: "4"
           workingDirectory: worker
           command: d1 migrations apply potential-millionaires-erlc --remote
+
+      - name: Set matching website and API policy revisions
+        run: node .github/pm-updates/policy.mjs
 
       - name: Deploy private API Worker
         id: worker

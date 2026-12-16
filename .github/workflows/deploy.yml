@@ -45,7 +45,7 @@ jobs:
             changed_paths="$(git diff --name-only "$BEFORE_SHA" "$COMMIT_SHA")"
           fi
 
-          if printf '%s\n' "$changed_paths" | grep -Eq '^(worker/|\.github/workflows/deploy-worker\.yml$)'; then
+          if printf '%s\n' "$changed_paths" | grep -Eq '^(worker/|privacy\.html$|\.github/pm-updates/policy\.mjs$|\.github/workflows/deploy-worker\.yml$)'; then
             echo "deploy_site=false" >> "$GITHUB_OUTPUT"
             echo "The Worker workflow will publish the site after the backend deployment succeeds."
           else
@@ -63,6 +63,8 @@ jobs:
       - name: Check out site
         uses: actions/checkout@v6
 
+      - name: Set current website policy revision
+        run: node .github/pm-updates/policy.mjs
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

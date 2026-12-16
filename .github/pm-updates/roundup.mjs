@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
+import {revision} from './policy.mjs'
 
 const site = 'https://potentialmillionaires.xyz/'
 const wiki = site + 'wiki.html'
@@ -144,8 +145,18 @@ export function roundups(base, head) {
     status.get(path) === 'D' ? '' : git('cat-file', 'blob', head + ':' + path),
   ]
   const paths = [...status.keys()]
+  const website = websiteSummary(paths.filter(p => !isWiki(p)), versions)
+  if (website && status.get('privacy.html') === 'M') {
+    const [before,after] = versions('privacy.html')
+    if (revision(before) !== revision(after)) {
+      website.privacyChanged = true
+      website.title = 'Privacy Policy updated'
+      website.url = site+'privacy.html'
+      website.description = 'Please [review the updated Privacy Policy]('+website.url+') and [accept the policies again]('+site+'policies.html) before continuing on the website.'
+    }
+  }
   return {
-    website: websiteSummary(paths.filter(p => !isWiki(p)), versions),
+    website,
     wiki: wikiSummary(paths.filter(isWiki), versions),
   }
 }

@@ -1,5 +1,5 @@
 (() => {
-  const version = "2026-12-11";
+  const version = "2026-12-16";
   const key = "pm_site_policy_version";
   const readable = new Set([
     "/policies.html", "/terms.html", "/privacy.html", "/cookies.html",

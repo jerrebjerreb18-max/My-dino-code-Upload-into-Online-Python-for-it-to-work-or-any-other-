@@ -124,7 +124,7 @@ function fixture(t) {
     throw new Error("Unexpected Discord route in fixture.");
   };
 
-  function session(user, character, guildIds = [HOME, OTHER], policyVersion = "2026-12-11") {
+  function session(user, character, guildIds = [HOME, OTHER], policyVersion = "2026-12-16") {
     const token = character.repeat(64);
     const sql = "INSERT INTO dashboard_sessions (token_hash, user_id, username, created_at, expires_at, guilds_json, policy_version) VALUES (?, ?, ?, ?, ?, ?, ?)";
     db.raw.prepare(sql).run(hash(token), user, "Test user", Date.now(), Date.now() + 60000,

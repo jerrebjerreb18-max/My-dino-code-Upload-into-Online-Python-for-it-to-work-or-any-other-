@@ -26,12 +26,15 @@ export async function publish(updates, sha, request = discord) {
       const marker = 'Potential Millionaires • ' + (kind === 'wiki' ? 'Wiki' : 'Website') + ' · ' + sha.slice(0, 12)
       const matches = m => m.author?.id === bot && m.channel_id === id && m.embeds?.some(e => e.footer?.text === marker)
       const history = await request(path + '/messages?limit=100')
+      const {privacyChanged, ...embed} = updates[kind]
+      const ping = kind === 'website' && privacyChanged === true
       const msg = history.find(matches) || await request(path + '/messages', {
-        allowed_mentions: {parse: [], replied_user: false}, flags: 4096,
+        ...(ping ? {content:'@everyone'} : {flags:4096}),
+        allowed_mentions: {parse: ping ? ['everyone'] : [], replied_user: false},
         nonce: createHash('sha256').update(id + '/' + sha).digest('hex').slice(0, 24), enforce_nonce: true,
-        embeds: [{...updates[kind], footer: {text: marker}}],
+        embeds: [{...embed, footer: {text: marker}}],
       })
-      if (!matches(msg) || msg.mention_everyone || !/^\d{17,20}$/.test(msg.id) ||
+      if (!matches(msg) || Boolean(msg.mention_everyone)!==ping || !/^\d{17,20}$/.test(msg.id) ||
         !matches(await request(path + '/messages/' + msg.id))) throw Error('Discord post could not be verified')
       console.log('PM receipt ' + kind + ' https://discord.com/channels/' + guild + '/' + id + '/' + msg.id)
     } catch (error) {

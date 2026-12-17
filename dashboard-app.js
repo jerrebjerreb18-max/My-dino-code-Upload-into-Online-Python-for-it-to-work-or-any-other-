@@ -175,6 +175,99 @@
   });
   const panelOnly = () => !currentAccess?.canView && !!currentAccess?.panel?.permissions.length;
   const panelAllowed = () => !!(currentAccess?.panel?.permissions.length || currentAccess?.canModerate);
+  let teleportGeneration=0;
+  async function showTeleports(page){
+    const root=$("#teleports"), generation=++teleportGeneration, guild=activeGuildId;
+    const active=()=>generation===teleportGeneration && guild===activeGuildId;
+    root.replaceChildren();
+    root.hidden=page!=="moderation" || !panelAllowed();
+    if(root.hidden)return;
+    root.innerHTML=`<summary style="cursor:pointer;font-weight:800">Teleport to a place</summary>
+      <p>Find a nearby road or choose a saved destination. Confirm to copy, then paste in ER:LC chat.</p>
+      <div class="field"><label for="tpSearch">Search the county</label><input id="tpSearch" placeholder="Hospital, High Rock Park, postal or building number"></div>
+      <div id="tpList" style="display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;margin:12px 0"></div>
+      <details><summary style="cursor:pointer">Pick on the county map</summary>
+      <select aria-label="Season"><option>snow</option><option>fall</option><option>spring</option><option>summer</option></select>
+      <label><input type="checkbox" checked style="width:auto"> Show postals</label>
+      <div style="position:relative;max-width:780px"><img alt="County map. Click to select a nearby road." style="width:100%;display:block;cursor:crosshair"><span hidden style="position:absolute;transform:translate(-50%,-50%);pointer-events:none;color:#ffdd44;text-shadow:0 0 3px black;font-size:26px">◉</span></div>
+      <small>Approximate road positions · <a href="https://erlc-tools.com/map-api" target="_blank" rel="noopener">Map data by ER:LC Tools</a></small></details>
+      <div id="tpResult" aria-live="polite"></div><div id="tpManage"></div><p role="status"></p>`;
+    const q=s=>root.querySelector(s), status=q('[role=status]'),list=q('#tpList'),result=q('#tpResult'),manage=q('#tpManage');
+    const button=(parent,label,action)=>{
+      const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=action;parent.append(b);
+    };
+    let saved=[],configure=false,data,online=false;
+    async function change(place){
+      if(!active()||!configure)return;
+      try{
+        await request('/api/teleports',sessionToken,'POST',place,guild);
+        if(active()){await showTeleports('moderation');if(activeGuildId===guild)root.open=true}
+      }catch(e){status.textContent=e.message}
+    }
+    function edit(place={}){
+      manage.innerHTML=`<form style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${['name','x','y','z'].map(k=>'<label>'+k.toUpperCase()+'<input required maxlength="60" style="max-width:160px" name="'+k+'" '+(k==='name'?'':'type="number" step="any"')+'></label>').join('')}<button class="btn">${online?"Save for server":"Use coordinates"}</button></form>`;
+      const f=q('#tpManage form');
+      for(const k of ['name','x','y','z'])f.elements[k].value=place[k]??'';
+      f.onsubmit=e=>{
+        e.preventDefault();
+        const {name,x,y,z}=Object.fromEntries(new FormData(f));
+        if(!online){choose({name,x:+x,y:+y,z:+z},true);return}
+        if(saved.some(p=>p.name.toLowerCase()===name.trim().toLowerCase())&&!confirm('Replace this saved destination?'))return;
+        change({name,x:+x,y:+y,z:+z});
+      };
+    }
+    function choose(place,custom=false){
+      const {name,x,y,z}=place,command=':toc '+[x,y,z].join(', ');
+      if(!confirm('Teleport to '+name+'?\n'+command+(custom?'':'\nApproximate road position.')+'\nCopy this command for ER:LC chat?'))return;
+      result.replaceChildren();
+      const line=document.createElement('p');result.append(line);
+      line.textContent=command+' · Paste in ER:LC chat to travel.';
+      navigator.clipboard?.writeText(command).then(()=>line.textContent='Copied '+command+' · Paste in ER:LC chat to travel.').catch(()=>line.textContent='Copy manually → '+command);
+      if(configure&&!custom)button(result,'I arrived · Save this place',()=>edit(place));
+      const mark=q('span');mark.hidden=false;mark.style.left=(z+5426.2)/10710*100+'%';mark.style.top=(4641.8-x)/10710*100+'%';
+    }
+    function near(name,x,z){
+      const dist=r=>(r[0]-x)**2+(r[2]-z)**2;
+      const road=data.roads.reduce((a,b)=>dist(a)<dist(b)?a:b);
+      if(dist(road)>450**2){status.textContent='No road close enough. Choose a point closer to a street.';return}
+      status.textContent='';choose({name,x:road[0],y:road[1],z:road[2]});
+    }
+    function render(){
+      const term=q('#tpSearch').value.trim().toLowerCase();
+      list.replaceChildren();
+      for(const p of saved.filter(p=>p.name.toLowerCase().includes(term))){
+        button(list,'★ '+p.name,()=>choose(p,true));
+        if(configure){
+          button(list,'Edit '+p.name,()=>edit(p));
+          button(list,'Remove '+p.name,()=>confirm('Remove '+p.name+' for this server?')&&change({name:p.name,remove:true}));
+        }
+      }
+      for(const [name,x,z] of data.places.filter(p=>p[0].toLowerCase().includes(term)).slice(0,term?50:6))
+        button(list,name,()=>near(name,x,z));
+      if(!list.children.length)list.textContent='No matching destinations.';
+    }
+    try{
+      data=await fetch('assets/erlc-places.json').then(r=>r.json());
+      if(!active())return;
+      q('#tpSearch').oninput=render;render();
+      const img=q('img'), season=q('select'),postal=q('[type=checkbox]');
+      img.onerror=()=>status.textContent='Map unavailable. Search by name instead.';
+      img.onclick=e=>{
+        if(img.naturalWidth!==5355||img.naturalHeight!==5355){status.textContent='Map scale unavailable. Search by name instead.';return}
+        near('Map point',4641.8-e.offsetY/img.clientHeight*10710,e.offsetX/img.clientWidth*10710-5426.2);
+      };
+      const update=()=>img.src='https://api.erlc.gg/maps/'+season.value+(postal.checked?'_postals':'_blank')+'.png';
+      season.onchange=postal.onchange=update;
+      q('details').ontoggle=()=>{if(q('details').open&&!img.src)update()};
+      const response=await request('/api/teleports',sessionToken,'GET',undefined,guild);
+      if(!active())return;
+      online=true;saved=response.places;configure=response.configure===true;
+      if(configure)button(manage,'Add exact coordinates',()=>edit());
+      render();
+    }catch(e){if(!active())return;
+      if(data && currentAccess?.canManageSettings)button(manage,'Enter exact coordinates',()=>edit());
+      status.textContent=data?'Shared destinations are unavailable. Map search still works.':'Map data unavailable. '+e.message}
+  }
   const commands = [
     {name:"Host a session", cmd:"/session", desc:"Set up /session start, /session status and /session end for this server.", access:"Administrator", page:"sessions", permission:"canConfigureSessions"},
     {name:"Connect ER:LC", cmd:"/server connect", desc:"Connect this server's ER:LC private-server API key.", access:"Manage Server", page:"connection", focus:"#apiServerKey", permission:"canManageSettings"},
@@ -205,6 +298,7 @@
     $("#crumbName").textContent=pageTitle(name);
     history.replaceState(null,"","#"+(name==="overview"?"dashboard":name));
     $("#sidebar").classList.remove("open");
+    showTeleports(name);
     panel.show(name);
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="sessions") editSession();

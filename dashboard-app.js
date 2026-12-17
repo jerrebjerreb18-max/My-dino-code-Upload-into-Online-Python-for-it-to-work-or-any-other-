@@ -314,6 +314,20 @@
       status.textContent="A server manager needs to connect ER:LC before verification is available.";
       return;
     }
+    if(guild==="1577055441702232146" && currentAccess.canManageSettings){
+      const info=document.createElement("p");
+      info.textContent="Server owner only. Check that ER:LC shows Wisconsin and CommunityDesk before authorizing. This may exempt the app from API safety checks. ";
+      const link=document.createElement("a");
+      link.textContent="Review CommunityDesk authorization ↗";
+      link.target="_blank";link.rel="noopener noreferrer";
+      start.before(info);
+      request("/api/erlc/authorization",sessionToken,"GET",undefined,guild).then(({serverId})=>{
+        if(!info.isConnected||activeGuildId!==guild)return;
+        if(typeof serverId!=="string"||!/^[a-zA-Z0-9]+$/.test(serverId))throw Error();
+        link.href="https://api.erlc.gg/server-owners/server/"+serverId+"/authorize/259348779140610003";
+        info.append(link);
+      }).catch(()=>{info.textContent="Authorization link unavailable. Check your Wisconsin connection."});
+    }
     start.onclick=()=>{start.hidden=true;card.querySelector("div").hidden=false;$("#rbUserId").focus()};
     card.querySelectorAll("form").forEach((form,i)=>form.onsubmit=async e=>{
       e.preventDefault();

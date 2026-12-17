@@ -318,7 +318,14 @@
     $("#erlcSetupNeeded").hidden = connected;
     $("#erlcOverviewContent").hidden = !connected;
     $("nav [data-page='overview']").hidden = !connected && currentAccess.canManageSettings;
-    if (!connected) $("#apiConnectionStatus").textContent = "";
+    const card=$("#page-connection");
+    card.querySelector("h1").textContent=connected?"ER:LC key saved":"Connect your server";
+    card.querySelector(".sub").textContent=(currentAccess.guildName||activeGuildId)+(connected?" · A key is already saved for this server.":" · No key saved for this server.");
+    card.querySelector(".api-connect-card p").textContent=connected?"Leave the field blank to keep your saved key. Only enter a new key if you want to replace it.":"Enter this server’s ER:LC API key once. It is saved only after verification.";
+    $("#apiServerKey").placeholder=connected?"New key (only to replace the saved key)":"Paste your ER:LC API key";
+    $("#apiConnectionStatus").textContent=connected?"Saved • The existing key stays hidden.":"";
+    $("#apiConnectionStatus").className="api-connect-status"+(connected?" success":"");
+    $("#connectErlcButton").textContent=connected?"Replace & test":"Connect & test";
     $("#sessionNav").hidden=!connected || !currentAccess.canConfigureSessions;
     $("#serverConnectionNav").hidden = !currentAccess.canManageSettings;
     $("#ownerConnectButton").hidden = !currentAccess.canManageSettings;
@@ -820,7 +827,15 @@
   async function loadDashboardAccess(guildId = activeGuildId){
     if(!sessionToken){displayGate(null);prepareSignIn();return;}
     try{
-      currentAccess=await request("/api/access", sessionToken, "GET", undefined, guildId);
+      let access=await request("/api/access", sessionToken, "GET", undefined, guildId);
+      const selectionKey="pm_selected_guild_"+access.user.id;
+      const previous=sessionStorage.getItem(selectionKey);
+      if(!guildId && previous && previous!==String(access.guildId) && access.guilds?.some(g=>String(g.id)===previous)){
+        try{access=await request("/api/access", sessionToken, "GET", undefined, previous)}
+        catch(e){if(e.status!==403)throw e}
+      }
+      currentAccess=access;
+      sessionStorage.setItem(selectionKey,String(access.guildId));
       activeGuildId=String(currentAccess.guildId || guildId || "");
       displayWorkspaces(currentAccess);
       if(!currentAccess.canView && !panelOnly()){displayGate(currentAccess);$("#discordSignIn").hidden=true;return;}
@@ -1003,6 +1018,7 @@
     if(revoke){revoke.disabled=true;try{await callServer("revokeModeratorAccess",sessionToken,revoke.dataset.revokeUser);toast("Moderator access revoked.","success");await loadOwnerRequests();}catch(error){toast(error.message,"error");revoke.disabled=false;}}
   });
   $("#connectErlcButton").addEventListener("click",async()=>{
+    const targetGuild=activeGuildId;
     const input=$("#apiServerKey"),button=$("#connectErlcButton"),status=$("#apiConnectionStatus");
     if(!currentAccess?.canManageSettings){status.textContent="Manage Server is required to connect this API key.";status.className="api-connect-status error";return;}
     const key=input.value.trim();
@@ -1010,12 +1026,13 @@
     input.value="";button.disabled=true;button.textContent="Testing…";status.textContent="Checking the key with your ER:LC server…";status.className="api-connect-status";
     try{
       await callServer("connectErlcServer",sessionToken,key);
+      if(targetGuild!==activeGuildId)return;
       currentAccess.erlcConfigured = true;
       status.textContent="Connection saved.";status.className="api-connect-status success";
       if (dashboardMode === "erlc") showDashboard("erlc", "overview");
       toast("ER:LC API connected.","success");
-    }catch(error){status.textContent=error.message||"Could not connect. Check the key and try again.";status.className="api-connect-status error";}
-    finally{input.value="";button.disabled=false;button.textContent="Connect & test";}
+    }catch(error){if(targetGuild!==activeGuildId)return;status.textContent=error.message||"Could not connect. Check the key and try again.";status.className="api-connect-status error";}
+    finally{if(targetGuild===activeGuildId)input.value="";button.disabled=false;button.textContent=currentAccess?.erlcConfigured?"Replace & test":"Connect & test";}
   });
   window.addEventListener("pageshow", event => { if (event.persisted) showEntryGate(); });
   initializeAccess();

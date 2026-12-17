@@ -295,6 +295,7 @@
     $("#crumbName").textContent="Link Roblox";
     $("#sidebar").classList.remove("open");
     card.innerHTML=`<article class="card form-card"><h2>Link your Roblox account</h2>
+      <label class="field">Discord server<select id="linkGuild"></select></label>
       <p>Join the private ER:LC server for <strong></strong> to verify your account once. Your existing staff permissions still apply.</p>
       <button class="btn">Link Roblox account</button>
       <div hidden>
@@ -303,6 +304,10 @@
         <small>Never enter your Roblox password or share the code. Your link is also used for session attendance on this server.</small>
       </div><p role="status"></p></article>`;
     card.querySelector("strong").textContent=currentAccess.guildName;
+    const source=$("#workspaceGuild"),picker=$("#linkGuild");
+    picker.replaceChildren(...Array.from(source.options,o=>o.cloneNode(true)));
+    picker.value=guild;picker.disabled=source.disabled;
+    picker.onchange=()=>{source.value=picker.value;source.dispatchEvent(new Event("change"))};
     const start=card.querySelector("button"),status=card.querySelector("[role=status]");
     if(!currentAccess.erlcConfigured){
       start.hidden=true;
@@ -324,7 +329,25 @@
         status.textContent=result.message;
         if(result.linked)await loadDashboardAccess(guild);
         else if(!i)$("#rbLinkCode").focus();
-      }catch(err){status.textContent=err.message}
+      }catch(err){
+        status.textContent=err.message;
+        if(err.message.startsWith("ER:LC rejected the server key")){
+          status.textContent="The saved ER:LC key for "+currentAccess.guildName+" was rejected. Check the Discord server above. ";
+          if(currentAccess.canManageSettings){
+            const repair=document.createElement("button");
+            repair.className="btn";repair.textContent="Reconnect this server";
+            repair.onclick=()=>{
+              if(guild!==activeGuildId)return;
+              $$(".page").forEach(el=>el.classList.toggle("active",el.id==="page-connection"));
+              $("#crumbName").textContent="Reconnect ER:LC";
+              $("#apiConnectionStatus").textContent="Key rejected. Enter the current private-server key for "+currentAccess.guildName+".";
+              $("#apiConnectionStatus").className="api-connect-status error";
+              $("#apiServerKey").focus();
+            };
+            status.append(repair);
+          }else status.append("Ask a server manager to reconnect ER:LC.");
+        }
+      }
       finally{submit.disabled=false}
     });
   }

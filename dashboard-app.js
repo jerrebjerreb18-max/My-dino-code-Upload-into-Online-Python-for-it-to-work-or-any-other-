@@ -183,7 +183,7 @@
     root.hidden=page!=="moderation" || !panelAllowed();
     if(root.hidden)return;
     root.innerHTML=`<summary style="cursor:pointer;font-weight:800">Teleport to a place</summary>
-      <p>Find a nearby road or choose a saved destination. Confirm to copy, then paste in ER:LC chat.</p>
+      <p>Find a nearby road or choose a saved destination. Confirm to teleport yourself at ground level.</p>
       <div class="field"><label for="tpSearch">Search the county</label><input id="tpSearch" placeholder="Hospital, High Rock Park, postal or building number"></div>
       <div id="tpList" style="display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;margin:12px 0"></div>
       <details><summary style="cursor:pointer">Pick on the county map</summary>
@@ -205,26 +205,33 @@
       }catch(e){status.textContent=e.message}
     }
     function edit(place={}){
-      manage.innerHTML=`<form style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${['name','x','y','z'].map(k=>'<label>'+k.toUpperCase()+'<input required maxlength="60" style="max-width:160px" name="'+k+'" '+(k==='name'?'':'type="number" step="any"')+'></label>').join('')}<button class="btn">${online?"Save for server":"Use coordinates"}</button></form>`;
+      manage.innerHTML=`<form style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${['name','x','z'].map(k=>'<label>'+k.toUpperCase()+'<input required maxlength="60" style="max-width:160px" name="'+k+'" '+(k==='name'?'':'type="number" step="any"')+'></label>').join('')}<button class="btn">${online?"Save for server":"Use coordinates"}</button></form>`;
       const f=q('#tpManage form');
-      for(const k of ['name','x','y','z'])f.elements[k].value=place[k]??'';
+      for(const k of ['name','x','y','z'])if(f.elements[k])f.elements[k].value=place[k]??'';
       f.onsubmit=e=>{
         e.preventDefault();
-        const {name,x,y,z}=Object.fromEntries(new FormData(f));
-        if(!online){choose({name,x:+x,y:+y,z:+z},true);return}
+        const {name,x,z}=Object.fromEntries(new FormData(f));
+        if(!online){choose({name,x:+x,y:0,z:+z},true);return}
         if(saved.some(p=>p.name.toLowerCase()===name.trim().toLowerCase())&&!confirm('Replace this saved destination?'))return;
-        change({name,x:+x,y:+y,z:+z});
+        change({name,x:+x,y:0,z:+z});
       };
     }
-    function choose(place,custom=false){
-      const {name,x,y,z}=place,command=':toc '+[x,y,z].join(', ');
-      if(!confirm('Teleport to '+name+'?\n'+command+(custom?'':'\nApproximate road position.')+'\nCopy this command for ER:LC chat?'))return;
-      result.replaceChildren();
-      const line=document.createElement('p');result.append(line);
-      line.textContent=command+' · Paste in ER:LC chat to travel.';
-      navigator.clipboard?.writeText(command).then(()=>line.textContent='Copied '+command+' · Paste in ER:LC chat to travel.').catch(()=>line.textContent='Copy manually → '+command);
-      if(configure&&!custom)button(result,'I arrived · Save this place',()=>edit(place));
-      const mark=q('span');mark.hidden=false;mark.style.left=(z+5426.2)/10710*100+'%';mark.style.top=(4641.8-x)/10710*100+'%';
+    let busy=false;
+    async function choose(place,custom=false){
+      if(!active()||busy)return;
+      const {name,x,z}=place;
+      if(!confirm('Teleport your linked Roblox account to '+name+'?\nX '+x+' · Z '+z+' · ER:LC sets ground height.'))return;
+      busy=true;
+      result.textContent='Requesting teleport…';
+      try{
+        const reply=await request('/api/teleports',sessionToken,'POST',{action:'self',confirmed:true,x,z},guild);
+        if(!active())return;
+        if(reply.ok!==true)throw new Error('Teleport not confirmed.');
+        result.textContent='ER:LC accepted your teleport to '+name+'. ';
+        if(configure&&!custom)button(result,'Save this place',()=>edit(place));
+        const mark=q('span');mark.hidden=false;mark.style.left=(z+5426.2)/10710*100+'%';mark.style.top=(4641.8-x)/10710*100+'%';
+      }catch(e){if(active())result.textContent=e.message}
+      finally{busy=false}
     }
     function near(name,x,z){
       const dist=r=>(r[0]-x)**2+(r[2]-z)**2;
@@ -280,7 +287,53 @@
     {name:"Remove a ban", cmd:"/server unban", desc:"Open the unban form and review the removal.", access:"Senior staff", page:"moderation", focus:"[data-action-type='unban'] input", permission:"canSenior"},
   ];
   const pageTitle=name=>$("#page-"+name)?.dataset.title || name;
+  function showRobloxGate(){
+    const guild=activeGuildId, card=$("#page-roblox-link");
+    showTeleports("roblox-link");
+    panel.clear();
+    $$(".page").forEach(el=>el.classList.toggle("active",el===card));
+    $("#crumbName").textContent="Link Roblox";
+    $("#sidebar").classList.remove("open");
+    card.innerHTML=`<article class="card form-card"><h2>Link your Roblox account</h2>
+      <p>Join the private ER:LC server for <strong></strong> to verify your account once. Your existing staff permissions still apply.</p>
+      <button class="btn">Link Roblox account</button>
+      <div hidden>
+        <form class="field"><label for="rbUserId">Roblox user ID</label><input id="rbUserId" inputmode="numeric" pattern="[1-9][0-9]{0,14}" required placeholder="Number from your Roblox profile URL"><button class="btn">Send in-game code</button></form>
+        <form class="field"><label for="rbLinkCode">Private code from ER:LC</label><input id="rbLinkCode" autocomplete="one-time-code" maxlength="10" pattern="[a-fA-F0-9]{10}" required><button class="btn">Verify and open dashboard</button></form>
+        <small>Never enter your Roblox password or share the code. Your link is also used for session attendance on this server.</small>
+      </div><p role="status"></p></article>`;
+    card.querySelector("strong").textContent=currentAccess.guildName;
+    const start=card.querySelector("button"),status=card.querySelector("[role=status]");
+    if(!currentAccess.erlcConfigured){
+      start.hidden=true;
+      status.textContent="A server manager needs to connect ER:LC before verification is available.";
+      return;
+    }
+    start.onclick=()=>{start.hidden=true;card.querySelector("div").hidden=false;$("#rbUserId").focus()};
+    card.querySelectorAll("form").forEach((form,i)=>form.onsubmit=async e=>{
+      e.preventDefault();
+      const field=form.querySelector("input"), submit=form.querySelector("button");
+      if(submit.disabled||guild!==activeGuildId)return;
+      submit.disabled=true;
+      status.textContent=i?"Verifying…":"Sending a private message in ER:LC…";
+      const payload=i?{code:field.value.trim()}:{target:field.value.trim()};
+      if(i)field.value="";
+      try{
+        const result=await request("/api/erlc/link",sessionToken,"POST",payload,guild);
+        if(guild!==activeGuildId||!form.isConnected)return;
+        status.textContent=result.message;
+        if(result.linked)await loadDashboardAccess(guild);
+        else if(!i)$("#rbLinkCode").focus();
+      }catch(err){status.textContent=err.message}
+      finally{submit.disabled=false}
+    });
+  }
   function showPage(name) {
+    if(dashboardMode==="erlc" && currentAccess && !currentAccess.robloxLinked){
+      if(!currentAccess.erlcConfigured && currentAccess.canManageSettings)name="connection";
+      else return showRobloxGate();
+    }
+    $("#page-roblox-link").replaceChildren();
     const landing = dashboardMode === "bot" ? "bot" : "overview";
     if (!sections[dashboardMode].has(name)) name = landing;
     if (name==="staff-roles" && !currentAccess?.canManageSettings) name=landing;
@@ -340,9 +393,13 @@
     $("#connectionLabel").textContent = $("#sideServerState").textContent;
     $("#connectionPill").classList.toggle("online", mode === "bot");
     $("#connectionPill").classList.toggle("offline", mode === "erlc" && !connected);
-    $("#refreshButton").hidden = mode === "erlc" && !connected;
+    $("#refreshButton").hidden = mode === "erlc" && (!connected || !currentAccess.robloxLinked);
+    if(mode==="erlc" && !currentAccess.robloxLinked && connected){
+      $("#sideServerState").textContent=$("#connectionLabel").textContent="Link Roblox to continue";
+      $$("[data-dashboard-nav='erlc']").forEach(el=>el.hidden=true);
+    }
     showPage(wanted);
-    if (mode === "erlc" && connected) {
+    if (mode === "erlc" && connected && currentAccess.robloxLinked) {
       const guildId = activeGuildId;
       loadHealth().then(available => {
         if (available && dashboardMode === "erlc" && guildId === activeGuildId && $("#page-overview").classList.contains("active")) {

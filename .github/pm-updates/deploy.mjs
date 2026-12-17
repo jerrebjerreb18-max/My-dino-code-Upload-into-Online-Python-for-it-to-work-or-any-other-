@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
+import {execFileSync} from 'node:child_process'
 import {publish} from './discord.mjs'
 import {roundups} from './roundup.mjs'
 
@@ -40,7 +41,13 @@ async function main() {
     return
   }
   console.log('PM deployment', ...range)
-  await publish(roundups(...range), range[1])
+  const updates=roundups(...range)
+  const subject=execFileSync('git',['show','-s','--format=%s',range[1]],{encoding:'utf8'})
+  if(!updates.website?.privacyChanged && !subject.startsWith('[announce] ')){
+    console.log('Quiet deployment. No Discord post.')
+    return
+  }
+  await publish(updates, range[1])
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

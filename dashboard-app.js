@@ -321,6 +321,9 @@
       if(submit.disabled||guild!==activeGuildId)return;
       submit.disabled=true;
       status.textContent=i?"Verifying…":"Sending a private message in ER:LC…";
+      const label=submit.textContent;
+      submit.textContent=i?"Verifying…":"Sending…";
+      const waiting=setTimeout(()=>{if(form.isConnected)status.textContent="Waiting for ER:LC. This request will retry automatically."},4000);
       const payload=i?{code:field.value.trim()}:{target:field.value.trim()};
       if(i)field.value="";
       try{
@@ -328,7 +331,7 @@
         if(guild!==activeGuildId||!form.isConnected)return;
         status.textContent=result.message;
         if(result.linked)await loadDashboardAccess(guild);
-        else if(!i)$("#rbLinkCode").focus();
+        else if(result.sent){submit.dataset.sent="yes";$("#rbLinkCode").focus()}
       }catch(err){
         status.textContent=err.message;
         if(err.message.startsWith("ER:LC rejected the server key")){
@@ -348,7 +351,7 @@
           }else status.append("Ask a server manager to reconnect ER:LC.");
         }
       }
-      finally{submit.disabled=false}
+      finally{clearTimeout(waiting);submit.disabled=false;submit.textContent=submit.dataset.sent?"Resend in-game code":label}
     });
   }
   function showPage(name) {

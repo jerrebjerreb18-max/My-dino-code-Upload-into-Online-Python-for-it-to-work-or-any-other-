@@ -183,7 +183,7 @@
     root.hidden=page!=="moderation" || !panelAllowed();
     if(root.hidden)return;
     root.innerHTML=`<summary style="cursor:pointer;font-weight:800">Teleport to a place</summary>
-      <p>Find a nearby road or choose a saved destination. Confirm to teleport yourself at ground level.</p>
+      <p>Choose a destination to copy <code>:toc X, Y, Z</code>. Paste it into ER:LC chat and press Enter to travel.</p>
       <div class="field"><label for="tpSearch">Search the county</label><input id="tpSearch" placeholder="Hospital, High Rock Park, postal or building number"></div>
       <div id="tpList" style="display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;margin:12px 0"></div>
       <details><summary style="cursor:pointer">Pick on the county map</summary>
@@ -197,6 +197,17 @@
       const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=action;parent.append(b);
     };
     let saved=[],configure=false,data,online=false;
+    function nearestRoad(x,z){
+      const distance=r=>(r[0]-x)**2+(r[2]-z)**2;
+      const road=data.roads.reduce((a,b)=>!a||distance(b)<distance(a)?b:a,null);
+      return road&&distance(road)<=450**2?road:null;
+    }
+    // The automatic teleport form used to store zero in place of the height.
+    function withHeight(place){
+      if(place.y!=null&&(place.y!==0||place.exactHeight))return place;
+      const road=nearestRoad(place.x,place.z);
+      return {...place,y:road?.[1],estimated:true};
+    }
     async function change(place){
       if(!active()||!configure)return;
       try{
@@ -205,38 +216,53 @@
       }catch(e){status.textContent=e.message}
     }
     function edit(place={}){
-      manage.innerHTML=`<form style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${['name','x','z'].map(k=>'<label>'+k.toUpperCase()+'<input required maxlength="60" style="max-width:160px" name="'+k+'" '+(k==='name'?'':'type="number" step="any"')+'></label>').join('')}<button class="btn">${online?"Save for server":"Use coordinates"}</button></form>`;
+      manage.innerHTML=`<form style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${['name','x','y','z'].map(k=>'<label>'+k.toUpperCase()+'<input required maxlength="60" style="max-width:160px" name="'+k+'" '+(k==='name'?'':'type="number" step="any" '+(k==='y'?'min="0" max="2000"':'min="-6200" max="6200"'))+'></label>').join('')}<button class="btn">${online?"Save for server":"Copy command"}</button></form>`;
       const f=q('#tpManage form');
-      for(const k of ['name','x','y','z'])if(f.elements[k])f.elements[k].value=place[k]??'';
+      for(const k of ['name','x','y','z'])f.elements[k].value=place[k]??'';
+      if(place.estimated)status.textContent=place.y==null?'Enter a height (Y) before saving.':'Check the suggested road height (Y) before saving.';
       f.onsubmit=e=>{
         e.preventDefault();
-        const {name,x,z}=Object.fromEntries(new FormData(f));
-        if(!online){choose({name,x:+x,y:0,z:+z},true);return}
+        const {name,x,y,z}=Object.fromEntries(new FormData(f));
+        const destination={name:name.trim(),x:+x,y:+y,z:+z,exactHeight:true};
+        if(!online){choose(destination,true);return}
         if(saved.some(p=>p.name.toLowerCase()===name.trim().toLowerCase())&&!confirm('Replace this saved destination?'))return;
-        change({name,x:+x,y:0,z:+z});
+        change(destination);
       };
     }
-    let busy=false;
-    async function choose(place,custom=false){
-      if(!active()||busy)return;
-      const {name,x,z}=place;
-      if(!confirm('Teleport your linked Roblox account to '+name+'?\nX '+x+' · Z '+z+' · ER:LC sets ground height.'))return;
-      busy=true;
-      result.textContent='Requesting teleport…';
-      try{
-        const reply=await request('/api/teleports',sessionToken,'POST',{action:'self',confirmed:true,x,z},guild);
-        if(!active())return;
-        if(reply.ok!==true)throw new Error('Teleport not confirmed.');
-        result.textContent='ER:LC accepted your teleport to '+name+'. ';
-        if(configure&&!custom)button(result,'Save this place',()=>edit(place));
-        const mark=q('span');mark.hidden=false;mark.style.left=(z+5426.2)/10710*100+'%';mark.style.top=(4641.8-x)/10710*100+'%';
-      }catch(e){if(active())result.textContent=e.message}
-      finally{busy=false}
+    function choose(place,custom=false){
+      if(!active())return;
+      const {name,x,y,z}=place;
+      if(![x,y,z].every(Number.isFinite)){
+        result.textContent='This destination needs a height (Y). A server manager can add it using Edit.';
+        return;
+      }
+      const command=':toc '+[x,y,z].join(', ');
+      const note=place.estimated?'\nEstimated height from a nearby road.':custom?'':'\nApproximate road position.';
+      if(!confirm('Copy the command for '+name+'?\n'+command+note))return;
+      const field=document.createElement('input'),message=document.createElement('p');
+      field.readOnly=true;field.value=command;field.setAttribute('aria-label','ER:LC chat command');
+      field.onclick=()=>field.select();
+      const actions=document.createElement('div');actions.className='gate-actions';
+      result.replaceChildren(field,actions,message);
+      async function copyCommand(){
+        if(!active()||!result.contains(field))return;
+        try{
+          await navigator.clipboard.writeText(command);
+          message.textContent='Copied. Paste into ER:LC chat and press Enter to travel.';
+        }catch{
+          if(!active()||!result.contains(field))return;
+          field.focus();field.select();
+          message.textContent='Copy the selected command manually and paste it into ER:LC chat.';
+        }
+      }
+      button(actions,'Copy command',copyCommand);
+      if(configure&&!custom)button(actions,'Save this place',()=>edit(place));
+      const mark=q('span');mark.hidden=false;mark.style.left=(z+5426.2)/10710*100+'%';mark.style.top=(4641.8-x)/10710*100+'%';
+      copyCommand();
     }
     function near(name,x,z){
-      const dist=r=>(r[0]-x)**2+(r[2]-z)**2;
-      const road=data.roads.reduce((a,b)=>dist(a)<dist(b)?a:b);
-      if(dist(road)>450**2){status.textContent='No road close enough. Choose a point closer to a street.';return}
+      const road=nearestRoad(x,z);
+      if(!road){status.textContent='No road close enough. Choose a point closer to a street.';return}
       status.textContent='';choose({name,x:road[0],y:road[1],z:road[2]});
     }
     function render(){
@@ -268,7 +294,7 @@
       q('details').ontoggle=()=>{if(q('details').open&&!img.src)update()};
       const response=await request('/api/teleports',sessionToken,'GET',undefined,guild);
       if(!active())return;
-      online=true;saved=response.places;configure=response.configure===true;
+      online=true;saved=response.places.map(withHeight);configure=response.configure===true;
       if(configure)button(manage,'Add exact coordinates',()=>edit());
       render();
     }catch(e){if(!active())return;

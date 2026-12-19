@@ -158,3 +158,8 @@
   .hap-links .button { gap: .4rem; padding-inline: .75rem; }
   .hap-kicker span { width: .75rem; }
 }
+.hap-intro strong {display:block;color:#ffca76;margin-bottom:.3em}
+.hap-shot {align-self:center;background:#0a0c1edb;border:1px solid #ffffff36;border-radius:22px;padding:.7rem 1rem;font:700 .77rem/1.2 system-ui;letter-spacing:.075em;text-transform:uppercase;white-space:pre;color:white}
+.hap-film video {object-position:62% 50%}
+@media(max-width:52rem),(max-aspect-ratio:1/1){.hap-shot{position:absolute;right:0;top:calc(100% + .5rem);font-size:.64rem;padding:.45rem .65rem}.hap-kicker{flex-wrap:wrap}}
+@media(max-width:35rem){.hap-shot{display:none}.hap-clock{gap:2.1vw;font-size:.78rem}.hap-clock strong{font-size:clamp(1.38rem,7vw,2.1rem)}}

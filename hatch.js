@@ -60,12 +60,21 @@
     if (clip.paused) clip.play().catch(showState);
   }
 
+  const shot = document.getElementById("hap-shot");
+  const shots = ["The gate", "Sector 6", "The Singularity"];
+  clip.addEventListener("timeupdate", () => {
+    const index = Math.min(2, Math.floor(clip.currentTime / 4));
+    if (shot.dataset.index === String(index)) return;
+    shot.dataset.index = String(index);
+    shot.textContent = "0" + (index + 1) + " / 03   ·   " + shots[index];
+    shot.hidden = false;
+  });
   clip.muted = true;
   clip.addEventListener("play", showState);
   clip.addEventListener("pause", showState);
   clip.addEventListener("error", () => {
     failed = true;
-    clip.hidden = toggle.hidden = full.hidden = true;
+    shot.hidden = clip.hidden = toggle.hidden = full.hidden = true;
     if (document.fullscreenElement === film) document.exitFullscreen().catch(() => {});
   });
   toggle.hidden = false;

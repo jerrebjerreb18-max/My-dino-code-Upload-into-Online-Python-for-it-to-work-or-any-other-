@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b111a">
   <meta name="description" content="Explore Hatch a Planet! and DrawCoaster on Roblox. Find Potential Millionaires news, community support and Discord tools.">
   <meta property="og:title" content="Hatch a Planet! | Potential Millionaires">
-  <meta property="og:description" content="Take a freecam tour of the five sectors. Grab a pod and outrun the Warden on Roblox.">
-  <meta property="og:image" content="https://potentialmillionaires.xyz/assets/hatch-a-planet.webp">
+  <meta property="og:description" content="Preview The Singularity, the sixth sector in the Midnight Sun update for Hatch a Planet!">
+  <meta property="og:image" content="https://potentialmillionaires.xyz/assets/hatch-midnight-sun.webp">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://potentialmillionaires.xyz/">
   <title>Potential Millionaires | Hatch a Planet! &amp; DrawCoaster</title>
@@ -15,8 +15,8 @@
   <link rel="stylesheet" href="studio.css?v=slate-layout">
   <link rel="stylesheet" href="home.css?v=planet-launch">
   <link rel="preload" href="assets/lilita-one.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="hatch.css?v=1">
-  <script src="hatch.js?v=1" defer></script>
+  <link rel="stylesheet" href="hatch.css?v=midnight">
+  <script src="hatch.js?v=midnight" defer></script>
 
   <link rel="stylesheet" href="cookie-notice.css?v=slate-layout">
   <script src="script.js" defer></script>
@@ -41,11 +41,11 @@
 
   <main class="wrap coaster-home" id="main">
     <section id="hatch-a-planet" class="hap" aria-labelledby="hap-title">
-      <figure class="hap-film" aria-label="Hatch a Planet! freecam tour">
+      <figure class="hap-film" aria-label="Midnight Sun update preview">
         <video id="hap-video" width="1440" height="810" muted playsinline loop preload="none"
-          poster="assets/hatch-a-planet.webp" data-src="assets/hatch-a-planet.mp4"
-          aria-label="A silent flight over Moon Market, the ice and lava sectors, a Warden chase and a hatching station."></video>
-        <div class="hap-controls">
+          poster="assets/hatch-midnight-sun.webp" data-src="assets/hatch-midnight-sun.mp4"
+          aria-label="A silent flight from the snowy gate through Sector 6 to the black hole above The Singularity."></video>
+        <div class="hap-controls"><span class="hap-shot" id="hap-shot" aria-hidden="true" hidden></span>
           <button type="button" class="hap-control" id="hap-toggle" aria-label="Play video" title="Play video" aria-controls="hap-video" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path class="hap-play" d="M7 4v16l13-8z"/><path class="hap-pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
           </button>
@@ -57,13 +57,13 @@
       <div class="hap-copy">
         <p class="hap-kicker">
           <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7 0 32 7 25 32 0 25ZM13.6 11.7l6.7 1.9-1.9 6.7-6.7-1.9Z"/></svg>
-          Roblox <span></span> <time id="hap-date" datetime="2026-12-15T16:00:00+01:00">15 Dec 2026 · 16:00 CET</time>
+          Midnight Sun <span></span> <time id="hap-date" datetime="2026-12-21T18:00:00+01:00">Mon 21 Dec · 18:00 CET</time>
         </p>
         <h1 id="hap-title">Hatch a <span>Planet!<svg class="hap-star" viewBox="0 0 75 84" aria-hidden="true"><path fill="#fff" d="M31 0C28 25 26 29 0 35c25 3 28 7 31 33 4-25 7-30 30-33C38 30 35 26 31 0Z"/><path fill="#c7f56f" d="M59 49c-2 12-4 15-15 17 11 2 13 4 15 18 2-14 5-16 16-18-11-2-14-5-16-17Z"/></svg></span></h1>
-        <p class="hap-intro">Grab a pod, outrun the Warden and bring it home. You might hatch a black hole.</p>
+        <p class="hap-intro"><strong>Sector 6 · The Singularity</strong>Outrun the Devourer and bring home a pod that could hatch a black hole, quasar or pulsar.</p>
         <div class="hap-countdown" id="hap-countdown" hidden>
-          <span class="hap-until">Launch in</span>
-          <div class="hap-clock" role="timer" aria-live="off" aria-label="Time until launch">
+          <span class="hap-until">Update in</span>
+          <div class="hap-clock" role="timer" aria-live="off" aria-label="Time until the Midnight Sun update">
             <span id="hap-days" hidden><strong>00</strong> days</span>
             <span><strong id="hap-hours">00</strong> hrs</span>
             <span><strong id="hap-minutes">00</strong> min</span>
@@ -71,7 +71,7 @@
           </div>
         </div>
         <div class="hap-links">
-          <a class="button button-primary" href="https://www.roblox.com/games/93780774246658"><span id="hap-action">View on Roblox</span>
+          <a class="button button-primary" href="https://www.roblox.com/games/93780774246658"><span id="hap-action">Play on Roblox</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
           </a>
           <a class="hap-next" href="wiki.html#hatch-a-planet">Game wiki</a>

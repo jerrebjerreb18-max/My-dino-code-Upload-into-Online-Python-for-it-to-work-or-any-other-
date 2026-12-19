@@ -230,7 +230,7 @@
     </div>
     <div class="workspace-picker field"><label for="workspaceGuild">Discord server</label><select id="workspaceGuild" data-workspace-picker></select><small id="sideServerState">Checking ER:LC…</small></div>
     <nav aria-label="Dashboard navigation">
-      <p class="nav-label" data-dashboard-nav="erlc">ER:LC server <span style="color:var(--mint);letter-spacing:normal;text-transform:none;white-space:nowrap">v0.5.0 Beta</span></p><div class="nav-group" data-dashboard-nav="erlc">
+      <p class="nav-label" data-dashboard-nav="erlc">ER:LC server <span style="color:var(--mint);letter-spacing:normal;text-transform:none;white-space:nowrap">v0.5.1 Beta</span></p><div class="nav-group" data-dashboard-nav="erlc">
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="server"><span class="nav-icon">⌁</span>Live server<span class="badge" id="navPlayers">—</span></button>
         <button class="nav-item" data-page="moderation"><span class="nav-icon">◈</span>Moderation</button>
@@ -393,7 +393,7 @@
           </div>
         </form>
       </section>
-      <section class="page" id="page-connection" data-title="Connect ER:LC"><div class="page-head"><div><p class="eyebrow">OWNER SETUP / ER:LC PRIVATE SERVER</p><h1>Connect your server.</h1><p class="sub">Paste the private-server API key once for this Discord server.</p></div></div><div class="api-connect-layout"><article class="card api-connect-card"><h2>ER:LC API key</h2><p>Copy the key from your ER:LC private server settings, paste it below, then select Connect &amp; test.</p><div class="api-key-field"><label for="apiServerKey">Private-server API key</label><input id="apiServerKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Paste your ER:LC API key"></div><div class="api-connect-actions"><button class="btn primary" id="connectErlcButton" type="button">Connect &amp; test</button><span class="muted">The field clears after each attempt. Only a verified key is saved.</span></div><p class="api-connect-status" id="apiConnectionStatus" role="status" aria-live="polite">Your key is never shown again after a successful connection.</p></article><div class="api-key-safety"><strong>Private by design.</strong> The key is sent to the private API over HTTPS, validated before encrypted server-side storage, and never returned to the browser or written to Discord logs. A failed key will not replace an existing working key.</div></div></section>
+      <section class="page" id="page-connection" data-title="Connect ER:LC"><div class="page-head"><div><p class="eyebrow">OWNER SETUP / ER:LC PRIVATE SERVER</p><h1>Connect your server.</h1><p class="sub">Paste the private-server API key once for this Discord server.</p></div></div><div class="api-connect-layout"><article class="card api-connect-card"><h2>ER:LC API key</h2><p>Copy the key from your ER:LC private server settings, paste it below, then select Connect &amp; test.</p><div class="api-key-field"><label for="apiServerKey">Private-server API key</label><input id="apiServerKey" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Paste your ER:LC API key"></div><div class="api-connect-actions"><button class="btn primary" id="connectErlcButton" type="button">Connect &amp; test</button><span class="muted">The field clears after each attempt. Only a verified key is saved.</span></div><p class="api-connect-status" id="apiConnectionStatus" role="status" aria-live="polite">Your key is never shown again after a successful connection.</p><div id="erlcAuthSlot"></div></article><div class="api-key-safety"><strong>Private by design.</strong> The key is sent to the private API over HTTPS, validated before encrypted server-side storage, and never returned to the browser or written to Discord logs. A failed key will not replace an existing working key.</div></div></section>
     </div>
   </main>
 </div>
@@ -414,5 +414,5 @@
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm5" defer></script>
 <script src="dashboard-panels.js?v=panels-1" defer></script>
-<script src="dashboard-app.js?v=logout-1" defer></script>
+<script src="dashboard-app.js?v=erlc-051" defer></script>
 </body></html>

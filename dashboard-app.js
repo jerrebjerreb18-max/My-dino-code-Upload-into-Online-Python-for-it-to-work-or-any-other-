@@ -313,6 +313,23 @@
     {name:"Remove a ban", cmd:"/server unban", desc:"Open the unban form and review the removal.", access:"Senior staff", page:"moderation", focus:"[data-action-type='unban'] input", permission:"canSenior"},
   ];
   const pageTitle=name=>$("#page-"+name)?.dataset.title || name;
+  function showAuthorization(slot,guild){
+    slot.replaceChildren();
+    if(currentAccess.canManageSettings && currentAccess.erlcConfigured){
+      const info=document.createElement("p");
+      info.textContent="Server owner only. Check that ER:LC shows your intended private server and CommunityDesk before authorizing. This may exempt the app from API safety checks. ";
+      const link=document.createElement("a");
+      link.textContent="Review CommunityDesk authorization ↗";
+      link.target="_blank";link.rel="noopener noreferrer";
+      slot.replaceChildren(info);
+      request("/api/erlc/authorization",sessionToken,"GET",undefined,guild).then(({serverId})=>{
+        if(!info.isConnected||activeGuildId!==guild)return;
+        if(typeof serverId!=="string"||!/^[a-zA-Z0-9]+$/.test(serverId))throw Error();
+        link.href="https://api.erlc.gg/server-owners/server/"+serverId+"/authorize/259348779140610003";
+        link.className="btn small"; info.append(link);
+      }).catch(()=>{info.textContent="Authorization link unavailable. Check your ER:LC connection."});
+    }
+  }
   function showRobloxGate(){
     const guild=activeGuildId, card=$("#page-roblox-link");
     showTeleports("roblox-link");
@@ -340,20 +357,8 @@
       status.textContent="A server manager needs to connect ER:LC before verification is available.";
       return;
     }
-    if(guild==="1577055441702232146" && currentAccess.canManageSettings){
-      const info=document.createElement("p");
-      info.textContent="Server owner only. Check that ER:LC shows Wisconsin and CommunityDesk before authorizing. This may exempt the app from API safety checks. ";
-      const link=document.createElement("a");
-      link.textContent="Review CommunityDesk authorization ↗";
-      link.target="_blank";link.rel="noopener noreferrer";
-      start.before(info);
-      request("/api/erlc/authorization",sessionToken,"GET",undefined,guild).then(({serverId})=>{
-        if(!info.isConnected||activeGuildId!==guild)return;
-        if(typeof serverId!=="string"||!/^[a-zA-Z0-9]+$/.test(serverId))throw Error();
-        link.href="https://api.erlc.gg/server-owners/server/"+serverId+"/authorize/259348779140610003";
-        info.append(link);
-      }).catch(()=>{info.textContent="Authorization link unavailable. Check your Wisconsin connection."});
-    }
+    const slot=document.createElement("div");start.before(slot);
+    showAuthorization(slot,guild);
     start.onclick=()=>{start.hidden=true;card.querySelector("div").hidden=false;$("#rbUserId").focus()};
     card.querySelectorAll("form").forEach((form,i)=>form.onsubmit=async e=>{
       e.preventDefault();
@@ -412,7 +417,8 @@
     else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles"].includes(name)) {
       name = currentAccess.canManageSettings ? "connection" : "overview";
     }
-    $$(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
+    if(name==="connection")showAuthorization($("#erlcAuthSlot"),activeGuildId);
+    $(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
     $$(".nav-item").forEach(node=>node.classList.toggle("active",node.dataset.page===name));
     $("#crumbName").textContent=pageTitle(name);
     history.replaceState(null,"","#"+(name==="overview"?"dashboard":name));
@@ -438,6 +444,9 @@
     $("#erlcOverviewContent").hidden = !connected;
     $("nav [data-page='overview']").hidden = !connected && currentAccess.canManageSettings;
     const card=$("#page-connection");
+    const authSlot=$("#erlcAuthSlot");
+    authSlot.replaceChildren();
+
     card.querySelector("h1").textContent=connected?"ER:LC key saved":"Connect your server";
     card.querySelector(".sub").textContent=(currentAccess.guildName||activeGuildId)+(connected?" · A key is already saved for this server.":" · No key saved for this server.");
     card.querySelector(".api-connect-card p").textContent=connected?"Leave the field blank to keep your saved key. Only enter a new key if you want to replace it.":"Enter this server’s ER:LC API key once. It is saved only after verification.";
@@ -1180,7 +1189,7 @@
       if(targetGuild!==activeGuildId)return;
       currentAccess.erlcConfigured = true;
       status.textContent="Connection saved.";status.className="api-connect-status success";
-      if (dashboardMode === "erlc") showDashboard("erlc", "overview");
+      if (dashboardMode === "erlc") showDashboard("erlc", "connection");
       toast("ER:LC API connected.","success");
     }catch(error){if(targetGuild!==activeGuildId)return;status.textContent=error.message||"Could not connect. Check the key and try again.";status.className="api-connect-status error";}
     finally{if(targetGuild===activeGuildId)input.value="";button.disabled=false;button.textContent=currentAccess?.erlcConfigured?"Replace & test":"Connect & test";}

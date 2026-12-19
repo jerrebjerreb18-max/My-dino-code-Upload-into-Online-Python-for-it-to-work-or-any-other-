@@ -142,7 +142,9 @@
   flex-wrap: wrap;
   gap: .5rem 1rem;
 }
-.pm-dashboard .top-actions { margin-inline-start: auto; }
+.pm-dashboard .top-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; }
+#topLogout { white-space: nowrap; color: #ffb6ba; border-color: #86505a; }
+#topLogout:hover { background: #522831; color: white; }
 .pm-dashboard .crumb-wrap { min-width: 0; }
 .pm-dashboard .crumb, .pm-dashboard .user-label { min-width: 0; overflow-wrap: anywhere; }
 .pm-dashboard .page-head { align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }
@@ -249,7 +251,7 @@
     <div class="side-user"><span class="avatar" id="userAvatar">PM</span><span class="user-label"><b id="currentUserName">Discord member</b><small id="currentUserRole">Checking access…</small></span><button class="btn small quiet" id="signOutButton" type="button">Sign out</button></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="crumb-wrap"><button class="btn mobile-menu" id="menuButton" aria-label="Open navigation">☰</button><div class="crumb"><span id="crumbGuild">ER:LC</span> <span class="muted">/</span> <strong id="crumbName">Overview</strong></div></div><div class="top-actions"><div class="connection-pill" id="connectionPill"><i class="status-dot"></i><span id="connectionLabel">Checking ER:LC</span></div><button class="btn small" id="refreshButton">↻ <span>Refresh</span></button></div></header>
+    <header class="topbar"><div class="crumb-wrap"><button class="btn mobile-menu" id="menuButton" aria-label="Open navigation">☰</button><div class="crumb"><span id="crumbGuild">ER:LC</span> <span class="muted">/</span> <strong id="crumbName">Overview</strong></div></div><div class="top-actions"><div class="connection-pill" id="connectionPill"><i class="status-dot"></i><span id="connectionLabel">Checking ER:LC</span></div><button class="btn small" id="refreshButton">↻ <span>Refresh</span></button><button type="button" class="btn small" id="topLogout">Log out</button></div></header>
     <div class="content">
       <section class="page" id="page-roblox-link" data-title="Link Roblox"></section>
       <section class="page active" id="page-overview" data-title="Overview">
@@ -412,5 +414,5 @@
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm5" defer></script>
 <script src="dashboard-panels.js?v=panels-1" defer></script>
-<script src="dashboard-app.js?v=panels-1" defer></script>
+<script src="dashboard-app.js?v=logout-1" defer></script>
 </body></html>

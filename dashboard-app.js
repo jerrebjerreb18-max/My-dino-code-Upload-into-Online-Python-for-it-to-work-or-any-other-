@@ -1143,6 +1143,7 @@
     sessionStorage.removeItem("pm_discord_session");
     sessionToken="";currentAccess=null;panel.clear();location.hash="";location.reload();
   }
+  $("#topLogout").addEventListener("click",signOut);
   $("#gateSignOut").addEventListener("click",signOut);$("#signOutButton").addEventListener("click",signOut);
   async function loadOwnerRequests(){
     if(!currentAccess||!currentAccess.isOwner)return;

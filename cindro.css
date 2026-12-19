@@ -42,11 +42,11 @@
 .cindro .cta{display:inline-flex;align-items:center;gap:24px;background:#ff842f;color:#201109;font-weight:750;border-radius:12px;padding:16px 21px}
 .cindro .cta:hover{background:#ffa04e;text-decoration:none}
 .cindro footer{color:#beaead;font-size:13px;flex-wrap:wrap}
-.valley{position:absolute;width:72%;right:-10%;bottom:0;height:100%;mask-image:linear-gradient(to right,transparent,#000 29%,#000 89%,transparent)}
+.incident{position:absolute;right:0;top:50%;transform:translateY(-50%);width:51%;height:auto;border-radius:20px;box-shadow:0 0 0 1px #ff96534d,0 24px 70px #08030599}
 @media(max-width:760px){
  .cindro article{max-width:100%;padding:40px 0 0;text-align:center}
  .cindro article p{margin-inline:auto}
- .valley{position:relative;width:120%;margin-left:-10%;right:auto;height:clamp(260px,65vw,400px);mask-image:none}
+ .incident{position:static;transform:none;width:100%;margin:36px 0;border-radius:14px}
  .cindro header{font-size:12px}
  .cindro .brand{font-size:21px}
  .cindro header nav{gap:12px}
@@ -66,5 +66,5 @@
 }
 @media(min-width:761px) and (max-width:1050px){
  .cindro h1{font-size:5.9vw}
- .valley{height:94%}
+
 }

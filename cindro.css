@@ -29,7 +29,8 @@
 @media(prefers-reduced-motion:no-preference){
  .incident{animation:sceneFade 4s ease-in-out 1.4s both}
  .cindro body::before{animation:reveal 2.8s ease-out 1.4s both}
- .cindro body:not(:focus-within) :is(header,main,footer){animation:reveal 1s ease-out 1.6s backwards}
+ .cindro body :is(header,main,footer){animation:reveal 1s ease-out 1.6s backwards}
+ .cindro body :is(header,main,footer):focus-within{opacity:1!important}
  @keyframes reveal{from{opacity:0}to{opacity:1}}
  @keyframes sceneFade{from{opacity:1}to{opacity:.38}}
 }

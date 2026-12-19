@@ -55,6 +55,7 @@
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const url = new URL(path, apiBase());
     const apiRoute = url.pathname.startsWith("/api/");
+    if (apiRoute && cindro) url.searchParams.set("client","cindro");
     if (apiRoute && guildId) url.searchParams.set("guild_id", guildId);
     const signal = apiRoute ? workspaceRequests.signal : undefined;
     const response = await fetch(url.href, { method, mode: "cors", credentials: useCookie ? "include" : "omit", cache: "no-store", headers,

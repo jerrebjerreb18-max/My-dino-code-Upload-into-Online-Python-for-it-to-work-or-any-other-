@@ -32,8 +32,8 @@
     <header class="legal-overview">
       <p class="legal-kicker">The ground rules</p>
       <h1 class="legal-title">Terms of Service</h1>
-      <p class="legal-intro">These terms apply to the Potential Millionaires website, our Discord bot and community tools, and the Discord Bot Dashboard that we operate. Third-party services have their own terms as well.</p>
-      <p class="legal-meta">Last updated: 2 December 2026</p>
+      <p class="legal-intro">These terms apply to the Potential Millionaires website, our Discord bots, community tools and dashboards that we operate. Third-party services have their own terms as well.</p>
+      <p class="legal-meta">Last updated: 19 December 2026</p>
     </header>
     <article class="legal-content">
       <h2>1. Accepting these terms</h2>
@@ -48,6 +48,27 @@
 
       <h2>4. Acceptable use</h2>
       <p>You agree not to use the services to break the law or another service’s rules, harass or threaten people, spam or disrupt a community, probe or bypass security, scrape or misuse data, share credentials, or submit commands without authorization. You may only submit content and files that you are allowed to share. Do not use the bot or dashboard to evade Discord, Roblox, ER:LC, or a server owner’s permissions, or to automate actions that the relevant platform does not allow.</p>
+
+      <h3 id="erlc">CommunityDesk access to ER:LC</h3>
+      <p>Potential Millionaires operates CommunityDesk independently. It is a third-party integration with no official affiliation with PRC or ER:LC. The dedicated ER:LC bot has no AI features. For help, use <a href="support.html">Potential Millionaires support</a>. Our developers handle API support requests with PRC directly and provide the relevant technical details.</p>
+      <p>Only authorize CommunityDesk for a private server you own. Review the requested access and the API Use Guidelines before approving. Authorization can exempt the application from ER:LC safety checks for that server. Review your Discord staff roles carefully, since those roles determine who can use dashboard tools. Staff must use their own linked Roblox accounts and act only within their assigned permissions.</p>
+      <p>To withdraw the exemption, remove CommunityDesk under Authorized applications in your server’s API Safety Settings. To invalidate the stored key as well, rotate it in ER:LC. Contact us through the support channel below to request removal of stored connection data.</p>
+
+      <p>Follow the <a href="https://apidocs.erlc.gg/policies/aup">ER:LC API Use Guidelines</a> and the PRC Community Guidelines in the PRC Discord. Use in-game private messages sparingly for verification and necessary staff notices. Do not use them to replace Roblox chat, the phone or the radio.</p>
+      <p>Do not raid, destroy or disrupt servers, impersonate players, staff or PRC personnel, spread false information, threaten anyone, spam users or services, or evade request limits with proxies or rotating IP addresses. Any other malicious use or misuse in bad faith is prohibited. PRC may permanently revoke API access and impose game bans for misuse.</p>
+      <h3>Credentials and removal</h3>
+      <p>Keep server keys, application credentials and API data away from unauthorized users. Never publish secrets in repositories, embed them in client code or send them in tickets. Enter server keys only in the designated connection form. Rotate compromised keys immediately and notify our support team privately.</p>
+      <p>We must immediately stop all requests using a server's key when the integration is removed, including queued jobs and retries after the bot leaves its Discord server. Do not reconnect without the owner's permission.</p>
+      <h3>Service reliability and incident reporting</h3>
+      <p>High-volume integrations must limit requests, handle errors, prevent abuse and protect data. PRC can suspend access if an integration puts the service or its users at risk. We may process and retain only the user data needed to provide the enabled features.</p>
+      <p>The following duties apply under <a href="https://apidocs.erlc.gg/policies/large-app-aup">PRC's Large Application policies</a> if PRC grants that designation. They describe requirements for our team, not a claim of designation.</p>
+      <ul>
+        <li>Monitor errors, latency and rate limits with internal alerts. Track usage against response headers, leave a margin below the allocation and warn PRC Support early about recurring problems.</li>
+        <li>Reuse current data and cache where appropriate to avoid duplicate requests. Have developers familiar with our code handle escalations.</li>
+        <li>When a known issue prevents use, publish a status notice or an in-app message where possible.</li>
+        <li>Promptly notify PRC of breaches affecting API users, unauthorized credential access, abuse that evades limits or exploits platform behavior, and vulnerabilities affecting ER:LC systems or users.</li>
+      </ul>
+      <p>Report ER:LC API or infrastructure vulnerabilities immediately and privately to <a href="mailto:flatbird@erlc.gg">flatbird@erlc.gg</a>. Contact PRC before any public disclosure.</p>
 
       <h2>5. Moderation and AI-assisted features</h2>
       <p>Automated checks and AI-assisted text or media analysis can be wrong. Staff review evidence and decide on penalties in individual reports. The bot checks a staff member’s Discord permissions before carrying out a supported action.</p>

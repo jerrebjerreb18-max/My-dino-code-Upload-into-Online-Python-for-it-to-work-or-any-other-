@@ -800,6 +800,7 @@
     shifts: ["Staff shifts", "Allow staff to start new shifts. Active shifts can still be ended."],
     ticketAI: ["AI ticket replies", "Answer text questions in open tickets. Automatic replies still require the opener to opt in."],
   };
+  let messageEditor = null;
   function showBotSettings(data) {
     if (String(data.guildId) !== activeGuildId) return;
     $("#botModules").innerHTML = Object.entries(moduleLabels).map(([key,[label, help]]) =>
@@ -808,7 +809,7 @@
     ).join("");
     const root = $("#botTicketSettings");
     if (!data.canManageTickets) {
-      root.textContent = "A Discord administrator can set the staff role and transcript archive.";
+      root.textContent = "Only the server owner or a Discord administrator can edit member messages, ticket topics, staff roles and the transcript archive.";
     } else {
       root.innerHTML = '<div class="form-grid"><div class="field full"><label for="botArchive">Transcript archive</label><select name="archive" id="botArchive">'+
         option("", "Use Discord setup", !data.ticket) + data.archives.map(archive =>
@@ -822,9 +823,25 @@
       archive.dataset.roles = JSON.stringify(Object.fromEntries(data.archives.map(channel => [channel.id, channel.staffRole])));
       archive.dataset.initial = archive.value;
     }
+    const box = $("#deskPanels");
+    const page = messageEditor?.guild === activeGuildId ? messageEditor.currentTab() : "verify";
+    box.replaceChildren();
+    messageEditor = null;
+    box.hidden = !data.canManageTickets;
+    if (data.canManageTickets) {
+      if (data.panels && window.createDeskPanels) {
+        messageEditor = window.createDeskPanels(box, data.panels, activeGuildId, currentAccess.guildName, page);
+      } else {
+        box.textContent = "The message editor is unavailable. Reload the dashboard to try again.";
+      }
+    }
     $("#saveBotSettings").disabled = false;
   }
   async function loadBotSettings() {
+    messageEditor = null;
+    $("#deskPanels").inert = false;
+    $("#deskPanels").hidden = true;
+    $("#deskPanels").replaceChildren();
     $("#saveBotSettings").disabled = true;
     $("#botModules").replaceChildren();
     $("#botTicketSettings").replaceChildren();
@@ -843,7 +860,11 @@
     if (!currentAccess?.canManageSettings || button.disabled) return;
     const status = $("#botSettingsStatus");
     const values = new FormData(event.currentTarget);
-    const body = { modules: Object.fromEntries(Object.keys(moduleLabels).map(key => [key, values.has(key)])) };
+    const body = { guildId: activeGuildId, modules: Object.fromEntries(Object.keys(moduleLabels).map(key => [key, values.has(key)])) };
+    if (messageEditor && (messageEditor.guild !== activeGuildId || !messageEditor.collect(body))) {
+      status.textContent = "Check your ticket topics before saving.";
+      return;
+    }
     const archive = $("#botArchive");
     if (archive && archive.value !== archive.dataset.initial) {
       body.ticket = archive.value ? { archiveChannel: archive.value, staffRole: JSON.parse(archive.dataset.roles)[archive.value] } : null;
@@ -851,13 +872,19 @@
     button.disabled = true;
     const guildId = activeGuildId;
     status.textContent = "Saving…";
+    $("#deskPanels").inert = true;
     try {
-      showBotSettings(await request("/api/bot/settings", sessionToken, "PUT", body));
-      status.textContent = "Saved. The bot applies changes within about 30 seconds.";
+      const result = await request("/api/bot/settings", sessionToken, "PUT", body);
+      if (guildId !== activeGuildId) return;
+      showBotSettings(result);
+      status.textContent = body.panels ? "Saved. The bot checks existing panels within about a minute. It needs access to the original posts." : "Saved. The bot applies changes within about 30 seconds.";
     } catch (error) {
-      if (error.name !== "AbortError") status.textContent = error.message;
+      if (guildId === activeGuildId && error.name !== "AbortError") status.textContent = error.message;
     } finally {
-      if (guildId === activeGuildId) button.disabled = false;
+      if (guildId === activeGuildId) {
+        button.disabled = false;
+        $("#deskPanels").inert = false;
+      }
     }
   });
   renderLibrary();
@@ -1027,7 +1054,7 @@
       $("#toast").textContent = "";
       $("#toast").className = "toast";
       for (const form of $$("[data-moderation-form], [data-lookup-form]")) form.reset();
-      for (const id of ["lookupResult", "overviewRoster", "playersTable", "bansTable", "roleGrants", "logChannels", "botModules", "botTicketSettings", "botSettingsStatus", "pendingRequests", "approvedMembers", "activeCode"]) {
+      for (const id of ["lookupResult", "overviewRoster", "playersTable", "bansTable", "roleGrants", "logChannels", "botModules", "botTicketSettings", "deskPanels", "botSettingsStatus", "pendingRequests", "approvedMembers", "activeCode"]) {
         $("#"+id).replaceChildren();
       }
       for (const id of ["overviewPlayers", "overviewCapacity", "overviewUpdated", "statPlayers", "statBans", "serverPagePlayers", "serverPageCapacity", "serverPageUpdated", "navPlayers", "rosterCount", "banCount", "requestCount", "statStatus", "apiState", "connectionLabel", "serverPageStatus", "sideServerState", "guildSettingsStatus", "apiConnectionStatus"]) {

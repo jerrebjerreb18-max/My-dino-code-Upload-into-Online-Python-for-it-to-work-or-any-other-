@@ -21,4 +21,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const html = read(file)
     if (html.includes('policy-gate.js')) writeFileSync(file,html.replace(/policy-gate\.js(?:\?v=[\w-]+)?/g,'policy-gate.js?v='+version))
   }
+  await import("./cindro.mjs")
 }

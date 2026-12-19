@@ -31,9 +31,9 @@
     bot: new Set(["bot", "roles", "shifts", "staff-access"]),
     erlc: new Set(["overview", "server", "moderation", "staff-roles", "bans", "commands", "sessions", "connection"]),
   };
-  const initialMode = new URLSearchParams(location.search).get("workspace");
-  let dashboardMode = ["bot", "erlc"].includes(initialMode) ? initialMode
-    : sections.erlc.has(location.hash.slice(1)) ? "erlc" : "bot";
+  const cindro = location.pathname === "/cindro-dashboard.html";
+  if(window.redirectingToCindro)return;
+  let dashboardMode = cindro ? "erlc" : "bot";
   let workspaceRequests = new AbortController();
   let turnstilePromise = null;
   const captchaTokens = { login: "", join: "", entry: "" };
@@ -431,11 +431,12 @@
     if(name==="bot" && currentAccess?.canManageSettings) loadBotSettings();
   }
   function showDashboard(mode, wanted) {
-    if (panelOnly()) mode="erlc";
-    $(".dashboard-switch").hidden=panelOnly();
+    if (panelOnly() && !cindro) { location.replace("cindro-dashboard.html#moderation"); return; }
+    $(".dashboard-switch").hidden=cindro || panelOnly();
     dashboardMode = mode;
     const locationWithMode = new URL(location.href);
-    locationWithMode.searchParams.set("workspace", mode);
+    if(cindro) locationWithMode.searchParams.delete("workspace");
+    else locationWithMode.searchParams.set("workspace", mode);
     history.replaceState(null, "", locationWithMode);
     $$("[data-dashboard]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.dashboard === mode)));
     $$("[data-dashboard-nav]").forEach(node => node.hidden = node.dataset.dashboardNav !== mode);
@@ -970,7 +971,7 @@
     $("#refreshAccess").hidden=!sessionToken;
     $("#joinCodeInfo").hidden=access?.usesJoinCodes===false;
     if(errorMessage){$("#gateTitle").textContent="Sign-in needs attention";gateMessage(errorMessage,true);$("#gateJoinForm").hidden=true;return;}
-    if(!sessionToken){$("#gateTitle").textContent="Sign in to continue";gateMessage("Sign in with Discord to check your server membership.");$("#gateJoinForm").hidden=true;$("#joinCaptchaMount").hidden=true;$("#loginCaptchaMount").hidden=false;return;}
+    if(!sessionToken){$("#gateTitle").textContent=cindro?"Open your dashboard":"Sign in to continue";gateMessage("Sign in with Discord to check your server membership.");$("#gateJoinForm").hidden=true;$("#joinCaptchaMount").hidden=true;$("#loginCaptchaMount").hidden=false;return;}
     if(access?.usesJoinCodes===false || access?.status==="forbidden"){
       $("#gateTitle").textContent="Access to this server is restricted";
       gateMessage("Ask a Discord administrator in this server to grant your role access.");
@@ -1002,7 +1003,7 @@
       const accountLink=$(".pm-login");
       if (accountLink) {
         accountLink.textContent="My dashboard";
-        accountLink.href="dashboard.html?workspace="+(panelOnly()?"erlc":dashboardMode);
+        accountLink.href=panelOnly()?"cindro-dashboard.html":"dashboard.html?workspace=bot";
       }
       $("#currentUserName").textContent=currentAccess.user.name;
       $("#currentUserRole").textContent=currentAccess.isOwner ? "Server owner" :

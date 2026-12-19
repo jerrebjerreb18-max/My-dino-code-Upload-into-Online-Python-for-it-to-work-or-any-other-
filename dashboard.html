@@ -41,6 +41,7 @@
 @media(max-width:980px){.se-grid{grid-template-columns:minmax(0,1fr)}.se-grid aside{position:static}}
 </style>
   <link rel="stylesheet" href="site-navigation.css?v=wiki">
+  <script src="dashboard-route.js"></script>
   <script src="policy-gate.js?v=wiki"></script>
 <link rel="stylesheet" href="moderation.css?v=pm4">
 </head>
@@ -226,7 +227,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="dashboard-switch" role="group" aria-label="Dashboard type">
       <button class="btn small" type="button" data-dashboard="bot" aria-pressed="true">Discord bot</button>
-      <button class="btn small" type="button" data-dashboard="erlc" aria-pressed="false">ER:LC</button>
+      <a class="btn small" href="cindro-dashboard.html">Cindro ER:LC ↗</a>
     </div>
     <div class="workspace-picker field"><label for="workspaceGuild">Discord server</label><select id="workspaceGuild" data-workspace-picker></select><small id="sideServerState">Checking ER:LC…</small></div>
     <nav aria-label="Dashboard navigation">
@@ -414,5 +415,5 @@
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm5" defer></script>
 <script src="dashboard-panels.js?v=panels-1" defer></script>
-<script src="dashboard-app.js?v=erlc-051" defer></script>
+<script src="dashboard-app.js?v=cindro-1" defer></script>
 </body></html>

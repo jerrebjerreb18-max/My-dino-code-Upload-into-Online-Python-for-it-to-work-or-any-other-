@@ -6,7 +6,7 @@
     "/acceptable-use.html", "/community-guidelines.html",
   ]);
   const destinations = new Set([
-    "/", "/index.html", "/cindro.html", "/news.html", "/dashboards.html", "/dashboard.html",
+    "/", "/index.html", "/cindro.html", "/cindro-dashboard.html", "/news.html", "/dashboards.html", "/dashboard.html",
     "/support.html", "/staff.html", "/plans.html", "/drawcoaster.html", "/wiki.html",
   ]);
 

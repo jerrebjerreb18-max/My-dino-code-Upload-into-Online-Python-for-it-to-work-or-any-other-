@@ -419,7 +419,7 @@
       name = currentAccess.canManageSettings ? "connection" : "overview";
     }
     if(name==="connection")showAuthorization($("#erlcAuthSlot"),activeGuildId);
-    $(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
+    $$(".page").forEach(node=>node.classList.toggle("active",node.id==="page-"+name));
     $$(".nav-item").forEach(node=>node.classList.toggle("active",node.dataset.page===name));
     $("#crumbName").textContent=pageTitle(name);
     history.replaceState(null,"","#"+(name==="overview"?"dashboard":name));
@@ -954,18 +954,53 @@
       const returnTo=new URL(window.location.pathname, window.location.origin);
       returnTo.searchParams.set("workspace", dashboardMode);
       const result=await request("/auth/discord/url","","POST",{
-        return_to:returnTo.href,turnstile_token:token,policy_version:window.PM_POLICY.version,
+        return_to:returnTo.href,turnstile_token:token,policy_version:window.PM_POLICY.version,handoff:true,
       });
       resetCaptcha("login");
       if (dashboardMode==="erlc" && location.hash==="#sessions") sessionStorage.setItem("pm_open_sessions","1");
       else sessionStorage.removeItem("pm_open_sessions");
       sessionStorage.setItem("pm_login_flow_started","1");
+      if (result.verifier) sessionStorage.setItem("pm_login_verifier",result.verifier);
+      else sessionStorage.removeItem("pm_login_verifier");
       sessionStorage.setItem("pm_remember_choice",$("#rememberLogin").checked?"yes":"no");
       if (dashboardMode==="erlc" && ["#moderation","#staff-roles"].includes(location.hash)) sessionStorage.setItem("pm_open_panel",location.hash);
       window.location.assign(result.url);
     }catch(error){resetCaptcha("login");button.textContent="Verify to continue with Discord";gateMessage(error.message,true);}
   });
+  let directoryButton;
+  function setDirectory(access) {
+    directoryButton?.remove();
+    directoryButton = null;
+    document.getElementById("cd-directory")?.close();
+    if (!cindro || access?.directoryEnabled !== true) return;
+    const button = document.createElement("button");
+    directoryButton = button;
+    button.className = "cd-launch";
+    button.type = "button";
+    button.textContent = "My servers";
+    button.setAttribute("aria-haspopup","dialog");
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const {openDirectory} = await import("./cindro-directory.js");
+        if (button !== directoryButton || access !== currentAccess) return;
+        button.disabled = false;
+        openDirectory({...access,dispatchOrigin:apiBase()},
+          (method, body) => request("/api/erlc/directory", sessionToken, method, body),
+          id => {
+            if (id === activeGuildId) return showDashboard("erlc","overview");
+            const picker = $("#workspaceGuild");
+            picker.value = id;
+            if (picker.value) picker.dispatchEvent(new Event("change"));
+          });
+      } catch {
+        toast("Could not open My servers. Refresh to try again.", "error");
+      } finally { button.disabled = false; }
+    };
+    $(".cindro-bar nav").prepend(button);
+  }
   function displayGate(access,errorMessage=""){
+    setDirectory(null);
     $("#siteEntryGate").hidden=true;$("#dashboardApp").hidden=true;$("#accessGate").hidden=false;
     $("#rememberLabel").hidden=Boolean(sessionToken);
     $("#gateSignOut").hidden=!sessionToken;$("#discordSignIn").hidden=Boolean(sessionToken);$("#signInAgreement").hidden=Boolean(sessionToken);
@@ -985,7 +1020,8 @@
     $("#gateJoinForm").hidden=false;$("#loginCaptchaMount").hidden=true;$("#joinCaptchaMount").hidden=false;
     renderCaptcha("join").catch(error=>gateMessage(error.message,true));
   }
-  async function loadDashboardAccess(guildId = activeGuildId){
+  async function loadDashboardAccess(guildId = activeGuildId, remember = false){
+    setDirectory(null);
     if(!sessionToken){displayGate(null);prepareSignIn();return;}
     try{
       let access=await request("/api/access", sessionToken, "GET", undefined, guildId);
@@ -995,6 +1031,7 @@
         try{access=await request("/api/access", sessionToken, "GET", undefined, previous)}
         catch(e){if(e.status!==403)throw e}
       }
+      if (remember) await rememberLogin();
       currentAccess=access;
       sessionStorage.setItem(selectionKey,String(access.guildId));
       activeGuildId=String(currentAccess.guildId || guildId || "");
@@ -1036,18 +1073,19 @@
       $$("#page-moderation [data-action-type='ban'],#page-moderation [data-action-type='unban']").forEach(node=>node.closest("article").hidden=!currentAccess.canSenior);
       renderLibrary($("#commandSearch").value);
       showDashboard(dashboardMode, location.hash.slice(1));
+      setDirectory(currentAccess);
     }catch(error){
       if (error.name === "AbortError") return;
-      if (guildId && error.status !== 401) {
+      if (error.status !== 401) {
         displayWorkspaces(currentAccess);
-        displayGate(currentAccess,error.message);
+        displayGate(currentAccess,error.message+" Choose Check access status to retry without signing in again.");
+        $("#loginCaptchaMount").hidden=true;
+        $("#joinCaptchaMount").hidden=true;
         return;
       }
-      if (error.status===401) {
-        markSaved(false);
-        $("#loginCaptchaMount").hidden=false;
-        $("#joinCaptchaMount").hidden=true;
-      }
+      markSaved(false);
+      $("#loginCaptchaMount").hidden=false;
+      $("#joinCaptchaMount").hidden=true;
       sessionStorage.removeItem("pm_discord_session");sessionToken="";currentAccess=null;displayGate(null,error.message);prepareSignIn();
     }
   }
@@ -1084,6 +1122,7 @@
     });
   }
   function showEntryGate(){
+    setDirectory(null);
     $("#dashboardApp").hidden=true;
     $("#accessGate").hidden=true;
     $("#siteEntryGate").hidden=false;
@@ -1099,26 +1138,44 @@
     });
   }
   async function initializeAccess(){
-    const fragment=new URLSearchParams(location.hash.replace(/^#/, ""));
-    const returned=fragment.get("pm_session");
-    const loginFlow=Boolean(returned&&sessionStorage.getItem("pm_login_flow_started")==="1");
+    const url=new URL(location.href);
+    const code=url.searchParams.get("pm_login");
+    const verifier=sessionStorage.getItem("pm_login_verifier");
+    let returned=new URLSearchParams(url.hash.slice(1)).get("pm_session");
+    const loginFlow=Boolean((code||returned)&&sessionStorage.getItem("pm_login_flow_started")==="1");
     sessionStorage.removeItem("pm_login_flow_started");
+    sessionStorage.removeItem("pm_login_verifier");
     const remember=loginFlow && sessionStorage.getItem("pm_remember_choice")==="yes";
     const panelLink=sessionStorage.getItem("pm_open_panel");
     sessionStorage.removeItem("pm_remember_choice");
     sessionStorage.removeItem("pm_open_panel");
-    if(returned){
-      sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);
+    if(code||returned){
       const resumeSessions=loginFlow && dashboardMode==="erlc" && sessionStorage.getItem("pm_open_sessions")==="1";
       sessionStorage.removeItem("pm_open_sessions");
       const resumePanel=loginFlow && ["#moderation","#staff-roles"].includes(panelLink)?panelLink:"";
-      history.replaceState(null,"",location.pathname+location.search+(resumeSessions?"#sessions":resumePanel));
+      url.searchParams.delete("pm_login");
+      history.replaceState(null,"",url.pathname+url.search+(resumeSessions?"#sessions":resumePanel));
+      if (code) {
+        $("#gateTitle").textContent="Finishing Discord sign-in";
+        $("#discordSignIn").hidden=true;
+        gateMessage("Checking your Discord access…");
+        try {
+          if (!loginFlow || !verifier) throw new Error("Open Discord authorization in the same tab where you started sign-in.");
+          const result=await request("/auth/discord/finish","","POST",{code,verifier});
+          if (!/^[a-f0-9]{64}$/.test(result.token)) throw new Error("Could not confirm your Discord sign-in. Please try again.");
+          returned=result.token;
+        } catch(error) {
+          displayGate(null,error.message);
+          prepareSignIn();
+          return;
+        }
+      }
+      sessionToken=returned;sessionStorage.setItem("pm_discord_session",sessionToken);
       markSaved(false);
-      if (remember) await rememberLogin();
     }
     if (!returned) sessionToken=/(?:^|;\s*)pm_signed_in=1(?:;|$)/.test(document.cookie) ? cookieSession : sessionStorage.getItem("pm_discord_session")||"";
     if(sessionToken&&!loginFlow){showEntryGate();return;}
-    await loadDashboardAccess();
+    await loadDashboardAccess(activeGuildId,remember);
   }
   $("#entryContinueButton").addEventListener("click",async()=>{
     const button=$("#entryContinueButton"),token=captchaTokens.entry;

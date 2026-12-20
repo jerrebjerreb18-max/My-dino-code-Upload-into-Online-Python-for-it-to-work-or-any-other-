@@ -1,0 +1,406 @@
+import {openDispatch} from "./cindro-dispatch.js";
+import {services,suggestService,checkReport,needsPlayer} from "./cindro-duty.js";
+import {openPartnerMap} from "./cindro-map.js";
+
+const symbols = {
+  radio:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6"/>',
+  map:'<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
+  servers:'<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h1m-1 10h1"/>',
+  departments:'<path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/>',
+  edit:'<path d="m4 16 13-13 4 4L8 20l-5 1Z M14 6l4 4"/>',
+  add:'<path d="M5 12h14M12 5v14"/>',
+  close:'<path d="M5 5l14 14M5 19 19 5"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+  search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+  arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>'
+};
+const icon = key => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+symbols[key]+'</svg>';
+const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const option = (id,name) => '<option value="'+esc(id)+'">'+esc(name)+'</option>';
+
+export function openDirectory(access, api, openGuild) {
+  if (!access.directoryEnabled || document.getElementById("cd-directory")) return;
+  const manage = access.localDemo || access.canManageSettings;
+  const dialog = document.createElement("dialog");
+  dialog.id = "cd-directory";
+  dialog.setAttribute("aria-labelledby","cd-title");
+  const find = sel => dialog.querySelector(sel);
+  let dutyTimer, map, radio;
+  let data, kind="server", filter="", busy=false;
+  const serverName = id => data.servers.find(s=>s.id===id)?.name;
+  const guildFor = id => id && access.guilds.find(g=>g.id===id);
+  dialog.innerHTML = `
+    <div class="cd-head">
+      <div><div class="cd-label">${icon("lock")} ${access.localDemo?"Private preview":"Server workspace"}</div><h2 id="cd-title">My servers</h2></div>
+      <button type="button" class="cd-square" aria-label="Close My servers" autofocus>${icon("close")}</button>
+    </div>
+    <div class="cd-body">
+      <div class="cd-tabs">
+        <button data-tab="server">${icon("servers")} Servers <span></span></button>
+        <button data-tab="department">${icon("departments")} Departments <span></span></button>
+        <button class="cd-primary" id="cd-new"></button>
+      </div>
+      <div class="cd-tools">
+        <label>${icon("search")}<input type="search" aria-label="Search names" placeholder="Search by name"></label>
+        <select aria-label="Filter by server" hidden></select>
+        <select aria-label="Sort order"><option value="recent">Newest first</option><option value="az">Name A–Z</option></select>
+      </div>
+      <div role="status" class="cd-status"></div>
+      <div class="cd-grid"></div>
+    </div>
+    <div class="cd-editor" hidden></div>`;
+  const grid=find(".cd-grid"), status=find(".cd-status"), editor=find(".cd-editor");
+  const search=find("input"), parentFilter=find("select"), sort=find("[aria-label='Sort order']");
+  const add=find("#cd-new");
+  const tabs=[...dialog.querySelectorAll("[data-tab]")];
+  const setStatus = message => {status.textContent=message;};
+  const close=()=>{ if(!busy) dialog.close(); };
+  find(".cd-square").onclick=close;
+  dialog.oncancel=e=>{
+    if(busy || !editor.hidden) e.preventDefault();
+    if(!busy && !editor.hidden) back();
+  };
+  dialog.onclose=()=>{clearInterval(dutyTimer);map?.close();radio?.close();dialog.remove();};
+  document.body.append(dialog);
+  dialog.showModal();
+
+  function list() {
+    if(!data) return;
+    const servers=kind==="server";
+    const term=search.value.trim().toLowerCase();
+    const rows=data[kind+"s"].filter(row => (servers || !filter || row.serverId===filter) &&
+      row.name.toLowerCase().includes(term));
+    if(sort.value==="az") rows.sort((a,b)=>a.name.localeCompare(b.name));
+    grid.replaceChildren();
+    setStatus("");
+    if(!rows.length) {
+      const empty=document.createElement("div");
+      empty.className="cd-empty";
+      const needServer=!data.servers.length;
+      const title=!manage && needServer?"No server workspace yet":term?"No matches":needServer?"Create your first server":"No departments here yet";
+      const hint=!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
+        "Start with a Cindro workspace, then add departments. You can link Discord later.":
+        "Create a department for "+(filter?esc(serverName(filter)):"one of your servers")+".";
+      empty.innerHTML=`${icon(servers?"servers":"departments")}<h3>${title}</h3><p>${hint}</p>`;
+      grid.append(empty);
+      return;
+    }
+    for(const row of rows) {
+      const card=document.createElement("article");
+      const count=servers?data.departments.filter(d=>d.serverId===row.id).length:0;
+      const guild=guildFor(row.guildId);
+      const link=guild?.name;
+      const imageUrl=guild?.icon;
+      const subtitle=servers?(link?"Discord · "+link:row.guildId?"Discord unavailable":"Unlinked workspace"):serverName(row.serverId);
+      const letters=row.name.split(" ").slice(0,2).map(s=>Array.from(s)[0]).join("").toUpperCase();
+      card.innerHTML=`
+        <div class="cd-card-top"><div class="cd-initial">${servers?esc(letters):icon("departments")}</div>
+        <button class="cd-square" aria-label="Edit ${esc(row.name)}">${icon("edit")}</button></div>
+        <h3>${esc(row.name)}</h3><p>${esc(subtitle)}</p>
+        <div class="cd-actions"></div>`;
+      if (servers && imageUrl) {
+        const image=new Image(48,48);
+        image.alt="";
+        image.referrerPolicy="no-referrer";
+        image.onload=()=>card.querySelector(".cd-initial").replaceChildren(image);
+        image.src=imageUrl;
+      }
+      if(manage)card.querySelector("button").onclick=()=>edit(kind,row);
+      else card.querySelector("button").remove();
+      function action(label,fn,mark) {
+        const button=document.createElement("button");
+        button.innerHTML=label+icon(mark);
+        button.onclick=fn;
+        card.querySelector(".cd-actions").append(button);
+      }
+      if(servers) {
+        action(count+(count===1?" department":" departments"),()=>select("department",row.id),"arrow");
+        if(link) action("Dashboard",()=>{close();openGuild(row.guildId);},"arrow");
+        else if(manage) action("Add department",()=>edit("department",null,row.id),"add");
+      } else {
+        const label=document.createElement("div");
+        label.className="cd-service";
+        label.textContent=services[row.service].name+" · "+(row.onDuty?"On duty":"Off duty");
+        if(row.onDuty)label.classList.add("cd-live");
+        card.querySelector("h3").before(label);
+        action("Duty & logs",e=>showDuty(row,e.currentTarget),"arrow");
+      }
+      grid.append(card);
+    }
+  }
+
+  function select(next, serverId="") {
+    kind=next;
+    filter=serverId;
+    search.value="";
+    const needsServer=!data.servers.length;
+    add.hidden=!manage;
+    add.innerHTML=icon("add")+(kind==="server" || needsServer?"New server":"New department");
+    add.onclick=()=>edit(needsServer?"server":kind,null,filter);
+    for(const tab of tabs) {
+      tab.setAttribute("aria-pressed",String(tab.dataset.tab===kind));
+      tab.querySelector("span").textContent=data[tab.dataset.tab+"s"].length;
+    }
+    parentFilter.hidden=kind==="server" || needsServer;
+    parentFilter.innerHTML=option("","All servers")+data.servers.map(s=>option(s.id,s.name)).join("");
+    parentFilter.value=filter;
+    list();
+  }
+  for(const tab of tabs) tab.onclick=()=>select(tab.dataset.tab);
+  search.oninput=list;
+  sort.onchange=list;
+  parentFilter.onchange=()=>{filter=parentFilter.value;list();};
+  function showDuty(dept,trigger) {
+    const index=[...grid.querySelectorAll(".cd-actions button")].indexOf(trigger);
+    find(".cd-body").hidden=true;
+    editor.hidden=false;
+    editor.classList.add("cd-duty");
+    find("#cd-title").textContent="Duty & logs";
+    editor.innerHTML=`
+      <div class="cd-duty-nav">
+        <button class="cd-return">← Departments</button>
+        <button class="cd-radio-toggle" aria-expanded="false" aria-controls="cd-dispatch">${icon("radio")} Dispatch</button>
+        <button class="cd-map-toggle" aria-pressed="false" aria-controls="cd-map">${icon("map")} Partner map</button>
+      </div>
+      <div class="cd-shift">
+        <div><h3>${esc(dept.name)}</h3><p>${esc(serverName(dept.serverId))} · ${esc(services[dept.service].name)}</p></div>
+        <div class="cd-clock" role="status">Loading…</div>
+        <button class="cd-shift-toggle" disabled>Go on duty</button>
+      </div>
+      <div role="alert"></div>
+      <section id="cd-dispatch" aria-label="Department radio" hidden></section>
+      <div id="cd-map" hidden></div>
+      <div class="cd-columns">
+        <section>
+          <h3>New report</h3>
+          <form>
+            <label>Report type<select name="type"></select></label>
+            <label hidden>Roblox username<input name="player" maxlength="20" placeholder="In-game username" autocomplete="off"></label>
+            <label>Location<input name="location" required maxlength="80" placeholder="Street or postal code"></label>
+            <label><span>Summary</span><textarea name="notes" rows="3" required maxlength="400"></textarea></label>
+            <small>Use roleplay details only. Leave out real names and personal information.</small>
+            <button class="cd-primary">Save report</button>
+          </form>
+        </section>
+        <section>
+          <h3>My activity log</h3>
+          <p class="cd-feedback" role="status"></p>
+          <ol></ol>
+          <button class="cd-older" hidden>Load earlier activity</button>
+        </section>
+      </div>`;
+    dialog.scrollTop=0;
+    const goBack=find(".cd-return"), clock=find(".cd-clock"), toggle=find(".cd-shift-toggle");
+    const error=find("[role=alert]"), feedback=find(".cd-feedback"), history=find("ol"), older=find(".cd-older");
+    const form=find("form"), {player,notes,type}=form.elements;
+    const mapButton=find(".cd-map-toggle"), mapPanel=find("#cd-map"), columns=find(".cd-columns");
+    let shift=null, cursor;
+    radio=openDispatch(find("#cd-dispatch"),find(".cd-radio-toggle"),api,dept,access);
+    mapButton.onclick=()=>{
+      const open=mapPanel.hidden;
+      columns.hidden=open;
+      mapPanel.hidden=!open;
+      mapButton.setAttribute("aria-pressed",String(open));
+      mapButton.innerHTML=open?icon("edit")+" Reports & log":icon("map")+" Partner map";
+      if(open){
+        map=openPartnerMap(mapPanel,api,dept,access.localDemo===true);
+        map.sync(shift);
+      }else{
+        map.close();
+        map=null;
+      }
+    };
+    const elapsed=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,"0")).join(":");
+    const stamp=ms=>new Date(ms).toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    function tick(){
+      clock.textContent=shift?"On duty · "+elapsed(Math.max(0,Date.now()-shift.started)):"Off duty";
+      clock.classList.toggle("cd-live",!!shift);
+    }
+    function fields(){
+      const enforce=needsPlayer(type.value);
+      player.parentElement.hidden=!enforce;
+      player.required=enforce;
+      notes.parentElement.querySelector("span").textContent=enforce?"Reason and outcome":"Incident and outcome";
+      notes.placeholder=enforce?"Violation and action taken":"What happened and how did it end?";
+    }
+    type.onchange=fields;
+    function drawLog(result,append) {
+      if(!append)history.replaceChildren();
+      for(const row of result.entries){
+        const li=document.createElement("li");
+        const duty=row.type==="Shift";
+        const detail=duty?(row.ended?"Duration "+elapsed(row.ended-row.started):"Currently on duty"):
+          (row.player?"@"+row.player+" · ":"")+row.location;
+        li.innerHTML=`<strong>${esc(duty?(row.ended?"Completed shift":"Shift started"):row.type)}</strong>
+          <time>${esc(stamp(row.started))}</time>
+          <div>${esc(detail)}</div>${row.notes?"<p>"+esc(row.notes)+"</p>":""}`;
+        history.append(li);
+      }
+      if(!history.children.length)history.innerHTML="<li>Go on duty to start this department’s log.</li>";
+      cursor=result.entries.at(-1)?.id;
+      older.hidden=!result.more;
+    }
+    async function perform(action,extra={}) {
+      if(busy)return;
+      busy=true;
+      error.textContent="";
+      feedback.textContent="";
+      goBack.disabled=older.disabled=toggle.disabled=mapButton.disabled=true;
+      for(const el of form.elements)el.disabled=true;
+      if(action==="end"){map?.sync(null);radio?.sync(null);}
+      try{
+        const result=await api("POST",{kind:"duty",id:dept.id,action,shiftId:shift?.id,...extra});
+        if(!dialog.open || !editor.contains(form))return;
+        shift=result.shift;
+        dept.onDuty=shift?.started||null;
+        dept.service=result.service;
+        if(!type.options.length){
+          type.innerHTML=services[dept.service].types.map(t=>option(t,t)).join("");
+          fields();
+        }
+        if(action==="report"){
+          form.reset();
+          fields();
+          feedback.textContent="Report saved.";
+        }
+        if(action==="end")feedback.textContent="Shift ended.";
+        drawLog(result,!!extra.before);
+      }catch(e){error.textContent=e.message;}
+      finally{
+        busy=false;
+        goBack.disabled=older.disabled=mapButton.disabled=false;
+        toggle.disabled=!type.options.length;
+        toggle.textContent=shift?"End duty":"Go on duty";
+        toggle.classList.toggle("cd-primary",!shift);
+        for(const el of form.elements)el.disabled=!shift;
+        form.querySelector("button").textContent=shift?"Save report":"Go on duty to log reports";
+        tick();
+        if(dialog.open && editor.contains(form)){map?.sync(shift);radio?.sync(shift);}
+      }
+    }
+    goBack.onclick=()=>{back();grid.querySelectorAll(".cd-actions button")[index]?.focus();};
+    toggle.onclick=()=>perform(shift?"end":"start");
+    older.onclick=()=>perform("history",{before:cursor});
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(!shift)return;
+      const report=Object.fromEntries(new FormData(form));
+      const issue=checkReport(dept.service,report);
+      if(issue){error.textContent=issue;return;}
+      if(!needsPlayer(report.type))delete report.player;
+      perform("report",report);
+    };
+    goBack.focus();
+    dutyTimer=setInterval(tick,1000);
+    perform("history");
+  }
+
+  function back(){
+    clearInterval(dutyTimer);
+    map?.close();
+    map=null;
+    radio?.close();
+    radio=null;
+    if(editor.classList.contains("cd-duty")){
+      editor.classList.remove("cd-duty");
+      find("#cd-title").textContent="My servers";
+      list();
+    }
+    find(".cd-body").hidden=false;
+    editor.replaceChildren();
+    editor.hidden=true;
+    (manage?add:search).focus();
+  }
+  function edit(type,item,preferred=""){
+    if(!manage)return;
+    const server=type==="server";
+    const title=(item?"Edit ":"New ")+type;
+    const linkedElsewhere=server && item?.guildId && (item.guildId!==access.guildId || !access.canManageSettings);
+    const canLink=access.canManageSettings && !data.servers.some(s=>s.id!==item?.id && s.guildId===access.guildId);
+    find(".cd-body").hidden=true;
+    editor.hidden=false;
+    editor.innerHTML=`<form>
+      <h3>${title}</h3>
+      <label>${server?"Server":"Department"} name<input name="name" required maxlength="64" autocomplete="off" placeholder="${server?"Wisconsin State Roleplay":"State Patrol"}"></label>
+      ${server?`<label>Discord server<select name="guild">
+        ${option("","Keep unlinked")}${canLink?option(access.guildId,access.guildName):""}
+        ${linkedElsewhere?option(item.guildId,guildFor(item.guildId)?.name||"Existing link"):""}
+      </select></label>
+      <p>This workspace is shared with this Discord server’s authorized staff. Link it to enable the partner map and dispatch.</p>`:
+      `<label>Parent server<select required name="parent">${data.servers.map(s=>option(s.id,s.name)).join("")}</select></label>
+      <label>Department type<select name="service">${Object.entries(services).map(([id,s])=>option(id,s.name)).join("")}</select></label>`}
+      <div role="alert"></div>
+      <div class="cd-controls">
+        ${item?'<button type="button" class="cd-delete">Delete</button>':""}
+        <button type="button" class="cd-cancel">Cancel</button>
+        <button class="cd-primary">${item?"Save changes":"Create "+type}</button>
+      </div>
+    </form>`;
+    const form=find("form"), fields=form.elements;
+    const name=fields.namedItem("name");
+    name.value=item?.name||"";
+    if(server) fields.guild.value=item?(item.guildId||""):(canLink?access.guildId:"");
+    else fields.parent.value=item?.serverId||preferred||data.servers.find(s=>s.guildId===access.guildId)?.id||data.servers[0].id;
+    if(!server){
+      const service=fields.namedItem("service");
+      service.value=item?.service || "general";
+      let chosen=!!item;
+      service.onchange=()=>{chosen=true;};
+      name.oninput=()=>{if(!chosen)service.value=suggestService(name.value);};
+    }
+    name.focus();
+    find(".cd-cancel").onclick=back;
+    const alert=find("[role=alert]");
+    async function save(method,body) {
+      if(busy)return;
+      busy=true;
+      for(const field of fields)field.disabled=true;
+      alert.textContent="";
+      try {
+        data=await api(method,{kind:type,id:item?.id,...body});
+        if(!dialog.open)return;
+        back();
+        select(type,server?"":body.serverId||"");
+        setStatus(method==="DELETE"?"Removed from Cindro.":(server?"Server":"Department")+(item?" updated.":" created."));
+      } catch(error) {
+        alert.textContent=error.message;
+      } finally {
+        busy=false;
+        for(const field of fields)field.disabled=false;
+      }
+    }
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const body={name:name.value};
+      if(server) {
+        if(fields.guild.value!==item?.guildId) body.guildId=fields.guild.value||null;
+      }
+      else {body.serverId=fields.parent.value;body.service=fields.service.value;}
+      save(item?"PUT":"POST",body);
+    };
+    if(item) find(".cd-delete").onclick=()=>{
+      if(server && data.departments.some(d=>d.serverId===item.id)){
+        alert.textContent="Move or remove this server’s departments first.";return;
+      }
+      if(confirm("Delete "+item.name+(server?"":" and all its duty logs")+" from this server’s Cindro directory?")) save("DELETE",{});
+    };
+  }
+  async function load(){
+    for(const el of [...tabs,add,search,sort])el.disabled=true;
+    setStatus("Loading your servers…");
+    grid.replaceChildren();
+    try {
+      data=await api("GET");
+      if(!dialog.open)return;
+      select("server");
+      for(const el of [...tabs,add,search,sort])el.disabled=false;
+    } catch (error) {
+      setStatus(error.message);
+      const retry=document.createElement("button");
+      retry.textContent="Try again";
+      retry.onclick=load;
+      grid.append(retry);
+    }
+  }
+  load();
+}

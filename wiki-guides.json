@@ -1,4 +1,352 @@
 {
+  "wi": [
+    {
+      "id": "departments",
+      "title": "Join or start a department",
+      "category": "Wisconsin ER:LC",
+      "keywords": "Wisconsin Board department head owner WSP sheriff fire state patrol apply protection",
+      "summary": "Open the Wisconsin Board in Discord and select Departments. Choose the next step based on what you want to do.",
+      "sections": [
+        {
+          "title": "Join an existing team",
+          "body": "Open a General Question ticket and name the department. Staff can check openings and send you the right application.",
+          "steps": [
+            "For example, write “I’d like to join State Patrol as a trooper. Is recruitment open?”",
+            "Follow the department’s application and training instructions. Wait for clearance before going on patrol."
+          ]
+        },
+        {
+          "title": "Lead an existing team",
+          "body": "Tell staff which department you want to lead. Include a realistic schedule for patrols or training and how you’ll support new members. Wisconsin leadership checks whether the position is available."
+        },
+        {
+          "title": "Propose a new department",
+          "body": "Mention the Potential Millionaire Bot in a support ticket and type “start department”. Give the department name and describe what the team will do.",
+          "steps": [
+            "Prepare a dedicated Discord server with clear rules, a way to ask for help and private staff channels.",
+            "Enable a protection bot. Show your server name, channels and enabled protections in a short screen recording. Hide notifications, private chats, keys and login screens.",
+            "Attach the clip in the ticket. Wisconsin staff review it. To change a pending clip, type “replace clip” and follow the prompts.",
+            "Wait for Wisconsin leadership to confirm your role, permissions and permission to deploy. Keep your team active and professional."
+          ]
+        }
+      ],
+      "tip": "Creating a department in Cindro only sets up its dashboard. Wisconsin leadership handles department approval in Discord."
+    },
+    {
+      "id": "reports",
+      "title": "Log a shift and file a report",
+      "category": "Cindro · Duty & logs",
+      "keywords": "department police citations arrests warnings sheriff reports fire brush fires ambulance rescue EMS DOT",
+      "summary": "Record an in-game incident in your department’s activity log. Use a private Discord report if someone needs staff intervention.",
+      "sections": [
+        {
+          "title": "Go on duty",
+          "body": "Sign in to Cindro and select the correct Discord server. Complete Roblox linking if prompted.",
+          "steps": [
+            "Open My servers → Departments and find your team.",
+            "Choose Duty & logs, then Go on duty. Check that the shift timer is running.",
+            "If you see the partner map, choose Reports & log to return to the form."
+          ],
+          "link": [
+            "Open the Cindro dashboard",
+            "cindro-dashboard.html"
+          ]
+        },
+        {
+          "title": "Choose the report type",
+          "rows": [
+            [
+              "Law enforcement",
+              "Use Citation, Arrest or Warning and enter the player’s Roblox username. For an encounter without an enforcement action, choose Traffic stop, Pursuit or Incident report."
+            ],
+            [
+              "Fire & Rescue",
+              "Choose the call you handled, such as Brush fire, Structure fire, Rescue or Vehicle extrication."
+            ],
+            [
+              "EMS",
+              "Choose Medical call, On-scene treatment, Patient transport or Standby. Keep all details fictional."
+            ],
+            [
+              "Transportation",
+              "Use Tow, Road closure, Vehicle recovery, Roadside assistance or Debris removal."
+            ]
+          ]
+        },
+        {
+          "title": "Document the outcome",
+          "body": "Enter the in-game street or postal and a short factual summary. For example, “Brush fire near Spring Creek Road. Engine 2 cleared the grass fire and reopened the road.”",
+          "steps": [
+            "Select Save report. Check My activity log for the new entry.",
+            "Finish outstanding reports before choosing End duty. The completed shift shows your time on duty."
+          ],
+          "link": [
+            "Report a rule violation privately",
+            "#bot-reporting"
+          ]
+        }
+      ],
+      "tip": "Saving a report records the roleplay incident. It does not issue a punishment, contact staff or send a command to ER:LC."
+    },
+    {
+      "id": "dispatch",
+      "title": "Use dispatch and follow callsigns",
+      "category": "Cindro · Radio and map",
+      "keywords": "push to talk PTT mic microphone radio beep headset sound map callsign location partner",
+      "summary": "Go on duty in your linked department to use the radio and partner map. Both controls are in Duty & logs.",
+      "sections": [
+        {
+          "title": "Join the radio",
+          "steps": [
+            "Choose Dispatch → Enable microphone. Allow microphone access when your browser asks.",
+            "Choose your microphone and headset. If the device list is unavailable, choose your headset in system audio settings.",
+            "Select Test headset. Only confirm “I heard it” if the beep plays through your headset.",
+            "Hold V with Cindro focused, or press and hold the talk button. Wait for the beep, speak, then release to mute. If the channel is busy, wait for the other speaker to finish."
+          ]
+        },
+        {
+          "title": "Change the key or volume",
+          "body": "Open Dispatch → Settings. Choose a push-to-talk key and adjust Beep volume. A transmission stops after 30 seconds or when the tab loses focus. Disconnect when you leave the channel."
+        },
+        {
+          "title": "Find another unit",
+          "body": "Join the matching emergency team in the connected ER:LC server using your linked Roblox account. Open Partner map and select a callsign to follow it. Drag the map to stop following.",
+          "rows": [
+            [
+              "Unassigned",
+              "ER:LC supplied no usable callsign for that unit."
+            ],
+            [
+              "No partners",
+              "Check your server, team and duty status. The map only shows teammates with a reported in-game position."
+            ],
+            [
+              "Map controls",
+              "Choose a season and toggle Postals to see location numbers. Use Full map to reset your view."
+            ]
+          ]
+        }
+      ],
+      "tip": "The radio connects staff in the same Cindro department. The map shows teammates in the game. A map pin alone doesn’t mean that officer is listening."
+    },
+    {
+      "id": "sessions",
+      "title": "Join a Wisconsin session",
+      "category": "Wisconsin ER:LC",
+      "keywords": "session hosting vote startup code private server attendance",
+      "summary": "Use /wisconsin in the Wisconsin Discord to check session status and joining instructions.",
+      "sections": [
+        {
+          "title": "Before you vote",
+          "body": "Read the session poll, including any attendance requirement. Vote only if you can join. A poll measures interest. Wait for the startup announcement before joining."
+        },
+        {
+          "title": "At startup",
+          "body": "Follow the host’s joining instructions. Check the private server name before spawning, then use the uniform and livery for your role. Tell staff in a ticket if you committed to a session and can no longer join."
+        },
+        {
+          "title": "Read the rules",
+          "body": "On the Wisconsin Board, open Discord Rules and Server Rules. Everyone in Wisconsin must also follow the Potential Millionaires Community Guidelines.",
+          "link": [
+            "Potential Millionaires Community Guidelines",
+            "community-guidelines.html"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workspace",
+      "title": "Set up a Cindro department",
+      "category": "Server managers",
+      "keywords": "create server new workspace departments dashboard link settings ERLC",
+      "summary": "Server managers create workspaces and departments. Authorized staff in the selected Discord server can use them.",
+      "sections": [
+        {
+          "title": "Connect the right server",
+          "body": "In Cindro, select the Discord server you manage. Follow the connection and account-linking prompts. Keep the ER:LC Server-Key private.",
+          "link": [
+            "Open Cindro",
+            "cindro-dashboard.html"
+          ]
+        },
+        {
+          "title": "Create the workspace",
+          "steps": [
+            "Choose My servers → New server. Give the workspace a clear name.",
+            "Choose your current Discord server to enable map and dispatch, then select Create server. A workspace does not create a Discord guild.",
+            "Choose Departments → New department. Select the parent workspace and check the department type before saving. The type determines which reports appear.",
+            "Open Duty & logs to confirm the report menu matches your team."
+          ]
+        },
+        {
+          "title": "Change a department",
+          "body": "Use the edit button on the department card. Check with your staff before deleting a department, because deletion removes its duty logs too."
+        }
+      ]
+    }
+  ],
+  "bot": [
+    {
+      "id": "tickets",
+      "title": "Get help in a private ticket",
+      "category": "Potential Millionaire Bot",
+      "keywords": "discord support communitydesk question help moderator private AI ticket",
+      "summary": "Choose the closest category on the server’s Support panel or use /ticket where it’s available.",
+      "sections": [
+        {
+          "title": "Explain the problem",
+          "body": "Name the server and describe what you tried, what you expected and what happened. Include the exact error message if you have one. Cover any codes or account details in screenshots."
+        },
+        {
+          "title": "Choose how to get help",
+          "body": "You can mention the bot with a question in an eligible support ticket. Use Toggle AI replies where available to change automatic replies. If you need a staff decision, request a person and keep the ticket open."
+        },
+        {
+          "title": "Looking for a Wisconsin department?",
+          "body": "Choose General Question and name the department you’re interested in. Staff can check openings.",
+          "link": [
+            "Join or start a Wisconsin department",
+            "#wi-departments"
+          ]
+        }
+      ],
+      "tip": "Keep passwords, bot tokens, server keys and one-time verification codes out of tickets."
+    },
+    {
+      "id": "reporting",
+      "title": "Report a player or Discord issue",
+      "category": "Private reports",
+      "keywords": "report evidence clip report-attachment staff abuse rules my-reports",
+      "summary": "Use /report to contact staff privately about a rule violation. For a routine roleplay incident, use your department log in Cindro.",
+      "sections": [
+        {
+          "title": "Give staff enough context",
+          "steps": [
+            "Open /report in the correct Discord server. Choose the account or issue when prompted.",
+            "Describe what happened, where and when. Include the in-game username or Discord account if you know it.",
+            "Submit once and keep the report reference. Use /my-reports to check the status."
+          ]
+        },
+        {
+          "title": "Add evidence privately",
+          "body": "Use /report-attachment for an existing report. If staff direct you to a report ticket, use /report-evidence there for recordings. Include the lead-up to the incident and hide unrelated personal details.",
+          "link": [
+            "Report command guide",
+            "support.html#report"
+          ]
+        },
+        {
+          "title": "Just finishing a patrol?",
+          "body": "Use Cindro for roleplay citations, arrests, medical calls and other duty records.",
+          "link": [
+            "Log a department report",
+            "#wi-reports"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "title": "Set up verification, support and logs",
+      "category": "Server managers",
+      "keywords": "Discord dashboard Potential Millionaire Bot CommunityDesk settings customize messages channels roles log channels verification",
+      "summary": "Use the Potential Millionaires bot dashboard for Discord configuration. Cindro handles ER:LC operations.",
+      "sections": [
+        {
+          "title": "Choose your server",
+          "body": "Sign in with Discord, select the correct server and check that you have Manage Server. If a channel is missing, check the bot’s access to it.",
+          "link": [
+            "Open the bot dashboard",
+            "dashboard.html?workspace=bot"
+          ]
+        },
+        {
+          "title": "Set up member messages",
+          "body": "In the bot settings, customize verification instructions and the support panel. Keep instructions short and name the next button or channel. Save your changes and check both messages from a member’s view."
+        },
+        {
+          "title": "Keep reports private",
+          "body": "Open Roles & logs → Discord log channels. Choose a private staff destination for each event you need. Check the bot can view and send messages there, then save. Use a test entry without real member information to confirm delivery."
+        }
+      ]
+    },
+    {
+      "id": "commands",
+      "title": "Find a Discord bot command",
+      "category": "Potential Millionaire Bot",
+      "keywords": "discord help support-links commands desk rank roles pick application",
+      "summary": "Start with /help to see commands and who can use them in your server.",
+      "sections": [
+        {
+          "title": "Member shortcuts",
+          "rows": [
+            [
+              "/support-links",
+              "Find help, policies and the private report command."
+            ],
+            [
+              "/ticket",
+              "Open a private ticket where the server has enabled support."
+            ],
+            [
+              "/report",
+              "Send an issue to staff privately."
+            ],
+            [
+              "/my-reports",
+              "Check reports you submitted."
+            ],
+            [
+              "/roles pick",
+              "Choose from the self-assignable roles the server offers."
+            ],
+            [
+              "/rank",
+              "Check your level and progress where leveling is enabled."
+            ]
+          ],
+          "link": [
+            "Browse the command guide",
+            "support.html#commands"
+          ]
+        },
+        {
+          "title": "If a command is missing",
+          "body": "Check the selected server and your role. Some commands are limited to staff or a specific community. For Wisconsin session information, use /wisconsin in the Wisconsin Discord."
+        }
+      ]
+    },
+    {
+      "id": "applications",
+      "title": "Apply to moderate Wisconsin",
+      "category": "Wisconsin Board",
+      "keywords": "staff game moderator Discord team apply application DM",
+      "summary": "Open Applications on the Wisconsin Board. Choose Discord Moderation Team or Game Moderation Team.",
+      "sections": [
+        {
+          "title": "Complete the interview",
+          "body": "Allow DMs from the server so the bot can reach you. Answer each question in the bot’s DM, then follow the final submission prompt. Check for a receipt before starting another interview."
+        },
+        {
+          "title": "Prepare for your role",
+          "rows": [
+            [
+              "Discord Moderation Team",
+              "Review Discord Rules and think about how you would handle conflict, impersonation and private evidence."
+            ],
+            [
+              "Game Moderation Team",
+              "Review Server Rules and think about how you would verify a roleplay violation before intervening."
+            ]
+          ]
+        },
+        {
+          "title": "If a DM fails",
+          "body": "Open a private support ticket and ask staff to check your application status. Do not post your answers in a public channel."
+        }
+      ]
+    }
+  ],
   "draw": [
     {
       "id": "about",

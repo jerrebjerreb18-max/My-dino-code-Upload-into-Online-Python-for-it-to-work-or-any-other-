@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {publish} from './discord.mjs'
+import {publish, verifyLaunchNotice} from './discord.mjs'
 import {publishedRange} from './deploy.mjs'
 
 const website = '1582536630500335727'
@@ -9,6 +9,21 @@ const guild = '1566446603743789066'
 const bot = '1568360900648243281'
 const sha = 'a'.repeat(40)
 const updates = {website:{title:'Website'},wiki:{title:'Wiki'}}
+test('pre-announced release needs a matching video and policy ping from the bot', async () => {
+  const id='1234567890123456789', revision='a'.repeat(24)
+  const message = {id,channel_id:'1584347346857369862',author:{id:bot},mention_everyone:true,
+    content:'https://potentialmillionaires.xyz/privacy.html?v='+revision+'#cindro',
+    attachments:[{filename:'Cindro-Launch.mp4',size:100}]}
+  const check = changes => verifyLaunchNotice(id,revision,async (path,body) => {
+    assert.equal(body,undefined)
+    assert.equal(path,'/channels/'+message.channel_id+'/messages/'+id)
+    return {...message,...changes}
+  })
+  await check({})
+  for (const change of [{author:{}},{mention_everyone:false},{content:'old policy'},{attachments:[]}]) {
+    await assert.rejects(check(change),/Cannot verify/)
+  }
+})
 function mock(blocked) {
   const posts = []
   async function request(path, data) {

@@ -5,6 +5,19 @@ const guild = '1566446603743789066'
 const bot = '1568360900648243281'
 const channels = Object.freeze({website: '1582536630500335727', wiki: '1582537033908232312'})
 
+// A launch video in Important Updates can also carry the policy notice.
+// Check the actual message and policy revision before counting it as delivered.
+export async function verifyLaunchNotice(id, revision, request = discord) {
+  const channel = '1584347346857369862'
+  if (!/^\d{17,20}$/.test(id) || !/^[0-9a-f]{24}$/.test(revision)) throw Error('Invalid release receipt')
+  const message = await request('/channels/' + channel + '/messages/' + id)
+  if (message.id !== id || message.channel_id !== channel || message.author?.id !== bot ||
+      !message.mention_everyone || !message.content?.includes('https://potentialmillionaires.xyz/privacy.html?v=' + revision + '#cindro') ||
+      !message.attachments?.some(a => a.filename === 'Cindro-Launch.mp4' && a.size > 0)) {
+    throw Error('Cannot verify the launch notice. Check Important Updates before retrying.')
+  }
+}
+
 export async function publish(updates, sha, request = discord) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw Error('Invalid release revision')
   const active = Object.keys(channels).filter(kind => updates[kind])

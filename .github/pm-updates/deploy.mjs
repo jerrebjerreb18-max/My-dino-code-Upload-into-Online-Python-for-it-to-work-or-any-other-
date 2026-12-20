@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {execFileSync} from 'node:child_process'
-import {publish} from './discord.mjs'
+import {publish, verifyLaunchNotice} from './discord.mjs'
+import {revision} from './policy.mjs'
 import {roundups} from './roundup.mjs'
 
 // A backend push starts both workflows, but only one deploys Pages. Match the
@@ -43,6 +44,13 @@ async function main() {
   console.log('PM deployment', ...range)
   const updates=roundups(...range)
   const subject=execFileSync('git',['show','-s','--format=%s',range[1]],{encoding:'utf8'})
+  const launch = /^Publish Cindro departments and community wiki \(announced (\d{17,20})\)$/.exec(subject.trim())
+  if (launch) {
+    const policy = execFileSync('git',['show',range[1]+':privacy.html'],{encoding:'utf8'})
+    await verifyLaunchNotice(launch[1], revision(policy))
+    console.log('Confirmed launch and policy announcement in Important Updates. No duplicate post.')
+    return
+  }
   if(!updates.website?.privacyChanged && !subject.startsWith('[announce] ')){
     console.log('Quiet deployment. No Discord post.')
     return

@@ -50,12 +50,18 @@
     return svg;
   }
   const glyphs = {
+    departments:"shield",reports:"pen",dispatch:"map",sessions:"flag",workspace:"sliders",rules:"book",
+    tickets:"tip",reporting:"shield",setup:"sliders",commands:"code",applications:"pen",
     "first-ride":"track", "track-tools":"pen", "editor-controls":"sliders", "station-run":"flag",
     "ride-controls":"play", about:"book", codes:"code", "planet-facts":"spark", "daily-challenges":"trophy", troubleshooting:"tip",
     "first-hatch":"pod", sectors:"map", station:"base", raids:"shield", "planet-bag":"bag",
     voyages:"spark", rebirth:"cycle", potions:"flask", settings:"sliders", index:"planet"
   };
   const games = {
+    wi:{title:"Wisconsin State Roleplay", id:"wisconsin", theme:"wi", url:"cindro-dashboard.html", cta:"Open Cindro",
+      art:"assets/cindro-fire.png", picks:["departments","reports","dispatch","sessions"]},
+    bot:{title:"Discord bot", id:"discord", theme:"bot", url:"support.html#commands", cta:"Command guide",
+      art:"assets/wiki-discord.svg", picks:["tickets","reporting","setup","commands"]},
     draw: { title:"DrawCoaster", id:"drawcoaster", theme:"draw", place:"93604002425617",
       art:"assets/wiki-drawcoaster.webp", picks:["about","first-ride","track-tools","station-run"] },
     hatch: { title:"Hatch a Planet!", id:"hatch-a-planet", theme:"hatch", place:"93780774246658",
@@ -87,7 +93,7 @@
       game.guides = guides[game.theme];
       game.count = game.guides.length;
       if (game === games.hatch) game.guides.splice(3, 0, planetGuide);
-      register(game, "game guides");
+      register(game, game.url ? "community guides "+(game===games.wi?"ER:LC Cindro Wisconsin":"Potential Millionaire Bot CommunityDesk") : "game guides");
       for (const a of game.guides) {
         a.game = game;
         a.route = game.theme + "-" + a.id;
@@ -145,19 +151,19 @@
       card.append(banner(game),picks);
       shelf.append(card);
     }
-    content.append(el("h1","sr","Game Wiki"),shelf);
+    content.append(el("h1","sr","Community Wiki"),shelf);
   }
   function crumb(item) {
     const nav = el("nav","trail");
     nav.setAttribute("aria-label","Breadcrumb");
-    nav.append(link("wiki.html","","Game Wiki"));
+    nav.append(link("wiki.html","","Community Wiki"));
     if (item.game) nav.append(icon("next"),link("#"+item.game.id,"",item.game.title));
     if (item.family) nav.append(icon("next"),link("#"+planetGuide.route,"","Planet index"));
     nav.append(icon("next"),el("span","",item.title));
     return nav;
   }
   function play(game) {
-    const a = link("https://www.roblox.com/games/"+game.place, "play-game", game===games.draw ? "View on Roblox" : "Play on Roblox");
+    const a = link(game.url || "https://www.roblox.com/games/"+game.place, "play-game", game.cta || (game===games.draw ? "View on Roblox" : "Play on Roblox"));
     a.append(icon("launch"));
     return a;
   }
@@ -247,6 +253,7 @@
         }
         section.append(pairs);
       }
+      if(part.link) section.append(link(part.link[1],"inline",part.link[0]));
       article.append(section);
     }
     if (a.tip) {
@@ -405,7 +412,7 @@
     status.textContent=caption;
     results.append(el("h2","result-count",caption+" for “"+search.value.trim()+"”"));
     if (!hits.length) {
-      results.append(el("p","empty","Try a game name, a tool like Chain, or a planet like Mars."));
+      results.append(el("p","empty","Try a department, a bot command or a game name."));
       return;
     }
     for (const {item} of hits) {
@@ -425,7 +432,7 @@
     const key=location.hash.slice(1);
     const a=routes.get(key);
     const home = !a;
-    const title = home ? "Game Wiki" : a.title + (a.game ? " | "+a.game.title : "");
+    const title = home ? "Community Wiki" : a.title + (a.game ? " | "+a.game.title : "");
     document.title=title+" | Potential Millionaires";
     main.classList.toggle("inside",!home);
     content.className=home ? "" : (a.game || a).theme;
@@ -465,7 +472,7 @@
     return r.json();
   }
   async function init() {
-    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=roll-floor-025"),fetchJSON("wiki-planets.json?v=roll-floor-025")]);
+    const [guides,worlds]=await Promise.all([fetchJSON("wiki-guides.json?v=community-1"),fetchJSON("wiki-planets.json?v=roll-floor-025")]);
     loadTopics(guides,worlds);
     go(false);
     window.addEventListener("hashchange",()=>{ if (location.hash!=="#main") go(); });

@@ -37,6 +37,19 @@ body.studio-site.wiki-page {
 #view:focus, #matches:focus {outline:0}
 .draw {--accent:#70dafa;--halo:#49b6fd}
 .hatch {--accent:#c5a5ff;--halo:#996dff}
+.wi {--accent:#ffac73;--halo:#f98437}
+.bot {--accent:#bff886;--halo:#66dd89}
+.wiki-main:not(.inside) .wiki-name {font-size:clamp(29px,10.6vw,78px)}
+.wiki-main:not(.inside) .masthead {padding-block:clamp(28px,4.6vh,52px)}
+.wi .banner img {object-position:center 53%}
+.bot .banner img {object-position:center 38%}
+.wiki-main .wi .banner h2,.wiki-main .wi .banner h1 {font-size:clamp(25px,3vw,42px)}
+.wiki-main .wi .banner,.wiki-main .bot .banner {min-height:188px}
+.wiki-main .wi .banner:before,.wiki-main .bot .banner:before {
+ background:linear-gradient(180deg,transparent 22%,#09142455 48%,#071021ed 95%)
+}
+.wiki-main .part .inline {display:inline-flex;margin-top:12px}
+@media(max-width:520px){.wiki-main .wiki-search input{font-size:14px}.wiki-main .wiki-search kbd{display:none}}
 
 /* The illustrated header collapses to a compact search strip on article pages. */
 .masthead {

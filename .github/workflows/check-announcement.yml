@@ -1,0 +1,48 @@
+name: Cindro maintenance notice
+on:
+  push:
+    branches: [ops/cindro-maintenance-1221]
+permissions:
+  contents: read
+concurrency:
+  group: important-updates-1584347
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify destination and post Cindro once
+        env:
+          BOT: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const token=(process.env.BOT||'').trim().replace(/^Bot +/i,'');
+          const api=async(path,options={})=>{
+            const res=await fetch('https://discord.com/api/v10'+path,{...options,headers:{Authorization:'Bot '+token},redirect:'error',signal:AbortSignal.timeout(60000)});
+            if(!res.ok)throw Error('Discord request failed '+res.status+' code '+(await res.json().catch(()=>({}))).code);
+            return res.json()
+          };
+          const dest='1584347346857369862', route='/channels/'+dest;
+          const bot=await api('/users/@me');
+          if(bot.id!=='1568360900648243281'||!bot.bot)throw Error('Unexpected bot identity');
+          const channel=await api(route);
+          if(channel.id!==dest||![0,5].includes(channel.type))throw Error('Incorrect destination type');
+          if(channel.guild_id!=='1566446603743789066'||!channel.name.normalize('NFKC').toLowerCase().replace(/[^a-z]/g,'').includes('importantupdates'))throw Error("Wrong channel");
+          const name="Cindro-Maintenance.png";
+          const content="**Cindro maintenance**\nThe Cindro website and ER:LC dashboard are temporarily offline while we work on department requests and access. Potential Millionaires is still online.\n\nWe’ll continue work tomorrow and post here when Cindro is back. Thanks for your patience!";
+          const history=await api(route+'/messages?limit=100');
+          let msg=history.find(m=>m.author.id===bot.id&&m.content===content&&m.attachments.some(a=>a.filename===name));
+          if(!msg){
+            const form=new FormData();
+            form.append("payload_json",JSON.stringify({content,allowed_mentions:{parse:[]},nonce:"cindro-maintenance-1221",enforce_nonce:true,attachments:[{id:0,filename:name,description:"Cindro is down for maintenance. The ER:LC dashboard is temporarily offline."}]}));
+            form.append("files[0]",new Blob([(await import('node:fs')).readFileSync(name)],{type:"image/png"}),name);
+            msg=await api(route+'/messages',{method:'POST',body:form});
+          }
+          const check=await api(route+'/messages/'+msg.id);
+          if(check.content!==content||check.mention_everyone||check.author.id!==bot.id||!check.attachments.some(a=>a.filename===name&&a.size>0))throw Error("Check receipt");
+          console.log("Receipt "+check.id);
+          JS

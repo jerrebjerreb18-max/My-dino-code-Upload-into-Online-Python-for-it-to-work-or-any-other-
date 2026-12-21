@@ -989,11 +989,11 @@
     }catch(error){resetCaptcha("login");button.textContent="Verify to continue with Discord";gateMessage(error.message,true);}
   });
   let directoryButton;
-  function setDirectory(access) {
+  function setDirectory(access,entry=false) {
     directoryButton?.remove();
     directoryButton = null;
     document.getElementById("cd-directory")?.close();
-    if (!cindro || access?.directoryEnabled !== true) return;
+    if (!cindro || !access || (!access.directoryEnabled && !panelOnly())) return;
     const button = document.createElement("button");
     directoryButton = button;
     button.className = "cd-launch";
@@ -1003,22 +1003,30 @@
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const {openDirectory} = await import("./cindro-directory.js?v=parents-2");
+        const {openDirectory} = await import("./cindro-directory.js?v=picker-1");
         if (button !== directoryButton || access !== currentAccess) return;
         button.disabled = false;
-        openDirectory({...access,dispatchOrigin:apiBase()},
-          (method, body) => request("/api/erlc/directory", sessionToken, method, body),
+        openDirectory({...access,entry,signOut,dispatchOrigin:apiBase()},
+          (method, body) => method==="GET" ? request("/api/erlc/directory",sessionToken,"POST",{kind:"workspace"}) :
+            request("/api/erlc/directory", sessionToken, method, body),
           id => {
-            if (id === activeGuildId) return showDashboard("erlc","overview");
+            if (id === activeGuildId) {
+              $("#dashboardApp").hidden=false;
+              showDashboard("erlc",entry?location.hash.slice(1):"overview");
+              entry=false;
+              return;
+            }
             const picker = $("#workspaceGuild");
             picker.value = id;
             if (picker.value) picker.dispatchEvent(new Event("change"));
           });
       } catch {
+        if(entry) displayGate(access,"Could not load the workspace picker. Check access to retry.");
         toast("Could not open My servers. Refresh to try again.", "error");
       } finally { button.disabled = false; }
     };
     $(".cindro-bar nav").prepend(button);
+    if(entry)button.click();
   }
   function displayGate(access,errorMessage=""){
     closeLogs();
@@ -1094,8 +1102,13 @@
       $("[data-action='ban']").hidden=!currentAccess.canSenior;
       $$("#page-moderation [data-action-type='ban'],#page-moderation [data-action-type='unban']").forEach(node=>node.closest("article").hidden=!currentAccess.canSenior);
       renderLibrary($("#commandSearch").value);
-      showDashboard(dashboardMode, location.hash.slice(1));
-      setDirectory(currentAccess);
+      if(cindro){
+        $("#dashboardApp").hidden=true;
+        setDirectory(currentAccess,true);
+      }else{
+        showDashboard(dashboardMode, location.hash.slice(1));
+        setDirectory(currentAccess);
+      }
     }catch(error){
       if (error.name === "AbortError") return;
       if (error.status !== 401) {

@@ -19,9 +19,11 @@ const esc = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 const option = (id,name) => '<option value="'+esc(id)+'">'+esc(name)+'</option>';
 
 export function openDirectory(access, api, openGuild) {
-  if (!access.directoryEnabled || document.getElementById("cd-directory")) return;
-  const manage = access.localDemo || access.canManageSettings;
-  const canRequest = access.canManageSettings && !access.localDemo;
+  if (document.getElementById("cd-directory")) return;
+  const serverOnly=!access.directoryEnabled || access.robloxLinked===false;
+  const manage = !serverOnly && (access.localDemo || access.canManageSettings);
+  const canRequest = manage && !access.localDemo;
+  const title=access.entry?"Choose a workspace":"My servers";
   const dialog = document.createElement("dialog");
   dialog.id = "cd-directory";
   dialog.setAttribute("aria-labelledby","cd-title");
@@ -57,9 +59,28 @@ export function openDirectory(access, api, openGuild) {
   const tabs=[...dialog.querySelectorAll("[data-tab]")];
   const setStatus = message => {status.textContent=message;};
   const close=()=>{ if(!busy) dialog.close(); };
-  find(".cd-square").onclick=close;
+  find("#cd-title").textContent=title;
+  const exit=find(".cd-square");
+  if(access.entry){
+    exit.className="cd-exit";
+    exit.textContent="Log out";
+    exit.setAttribute("aria-label","Log out");
+    exit.onclick=access.signOut;
+  }else exit.onclick=close;
+  find('[data-tab="department"]').hidden=serverOnly;
+  const switcher=document.createElement("select");
+  switcher.setAttribute("aria-label","Discord server");
+  switcher.innerHTML=access.guilds.map(g=>option(g.id,g.name)).join("");
+  switcher.value=access.guildId;
+  switcher.onchange=()=>{if(!busy){close();openGuild(switcher.value);}};
+  const intro=document.createElement("div");
+  intro.className="cd-picker";
+  const hint=document.createElement("p");
+  hint.textContent=serverOnly?"Open your Discord server to continue.":"Open your server dashboard or choose Departments for duty, reports and dispatch.";
+  intro.append(hint,switcher);
+  find(".cd-body").prepend(intro);
   dialog.oncancel=e=>{
-    if(busy || !editor.hidden) e.preventDefault();
+    if(access.entry || busy || !editor.hidden) e.preventDefault();
     if(!busy && !editor.hidden) back();
   };
   dialog.onclose=()=>{clearInterval(dutyTimer);map?.close();radio?.close();dialog.remove();};
@@ -68,7 +89,7 @@ export function openDirectory(access, api, openGuild) {
 
   function rowsFor(tab) {
     const links=data.links||[];
-    if(tab==="server") return data.servers;
+    if(tab==="server") return data.servers.filter(s=>s.guildId===access.guildId);
     if(tab==="request") return links.filter(l=>l.state!=="approved");
     const linked=links.filter(l=>l.incoming && l.state==="approved" && !l.outgoing)
       .map(l=>({...l,linked:true}));
@@ -121,7 +142,7 @@ export function openDirectory(access, api, openGuild) {
         image.onload=()=>card.querySelector(".cd-initial").replaceChildren(image);
         image.src=imageUrl;
       }
-      if(manage && !row.linked && kind!=="request")card.querySelector("button").onclick=()=>edit(kind,row);
+      if(manage && !servers && !row.linked && kind!=="request")card.querySelector("button").onclick=()=>edit(kind,row);
       else card.querySelector("button").remove();
       function action(label,fn,mark) {
         const button=document.createElement("button");
@@ -130,9 +151,8 @@ export function openDirectory(access, api, openGuild) {
         card.querySelector(".cd-actions").append(button);
       }
       if(servers) {
-        action(count+(count===1?" department":" departments"),()=>select("department",row.id),"arrow");
-        if(link) action("Dashboard",()=>{close();openGuild(row.guildId);},"arrow");
-        else if(manage) action("Add department",()=>edit("department",null,row.id),"add");
+        action("Open dashboard",()=>{close();openGuild(row.guildId);},"arrow");
+        if(!serverOnly)action(count+(count===1?" department":" departments"),()=>select("department",row.id),"arrow");
         if(canRequest) action("Copy server code",async()=>{
           try {
             await navigator.clipboard.writeText(row.id);
@@ -176,7 +196,7 @@ export function openDirectory(access, api, openGuild) {
     filter=serverId;
     search.value="";
     const needsServer=!data.servers.length;
-    add.hidden=!manage;
+    add.hidden=!manage || kind==="server";
     add.innerHTML=icon("add")+(kind==="server"?"New server":"New department");
     add.onclick=()=>edit(kind,null,filter);
     if(kind==="request"){
@@ -386,13 +406,13 @@ export function openDirectory(access, api, openGuild) {
     radio=null;
     if(editor.classList.contains("cd-duty")){
       editor.classList.remove("cd-duty");
-      find("#cd-title").textContent="My servers";
+      find("#cd-title").textContent=title;
       list();
     }
     find(".cd-body").hidden=false;
     editor.replaceChildren();
     editor.hidden=true;
-    (manage?add:search).focus();
+    (add.hidden?search:add).focus();
   }
   function edit(type,item,preferred=""){
     if(!manage)return;
@@ -423,7 +443,7 @@ export function openDirectory(access, api, openGuild) {
     const name=fields.namedItem("name");
     name.value=item?.name||"";
     if(server) fields.guild.value=item?(item.guildId||""):(canLink?access.guildId:"");
-    else fields.parent.value=item?item.serverId||"":preferred||"";
+    else fields.parent.value=item?item.serverId||"":preferred||data.servers.find(s=>s.guildId===access.guildId)?.id||"";
     if(!server){
       const service=fields.namedItem("service");
       service.value=item?.service || "general";
@@ -473,7 +493,7 @@ export function openDirectory(access, api, openGuild) {
     setStatus("Loading your servers…");
     grid.replaceChildren();
     try {
-      data=await api("GET");
+      data=serverOnly?{servers:[{guildId:access.guildId,name:access.guildName,id:access.guildId}],departments:[]}:await api("GET");
       if(!dialog.open)return;
       select(view);
       for(const el of [...tabs,add,search,sort])el.disabled=false;

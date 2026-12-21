@@ -339,3 +339,8 @@ body:has(#cd-directory[open]){overflow:hidden}
   #page-logs .cd-log-row{grid-template-columns:max-content 1fr;gap:6px 18px}
   #page-logs .cd-log-row>div{grid-column:1/-1}
 }
+#cd-directory .cd-picker{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:20px}
+#cd-directory .cd-picker p{flex:1 1 270px;margin:0}
+#cd-directory .cd-picker select{flex:1 1 235px;max-width:min(100%,360px)}
+#cd-directory .cd-actions button:first-child{color:#ffb781}
+#cd-directory .cd-exit{white-space:nowrap}

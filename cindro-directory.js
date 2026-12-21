@@ -41,7 +41,7 @@ export function openDirectory(access, api, openGuild) {
     <div class="cd-body">
       <div class="cd-tabs">
         <button data-tab="server">${icon("servers")} Moderator dashboards <span></span></button>
-        <button data-tab="department">${icon("departments")} Departments <span></span></button>
+        <button data-tab="department">${icon("departments")} ${canRequest?"Manage departments":"Departments"} <span></span></button>
         ${canRequest?'<button data-tab="request">Official requests <span></span></button>':""}
         ${canRequest?'<button data-tab="member">Access requests <span></span></button>':""}
         ${canRequest?'<button data-tab="setup">Unofficial <span></span></button>':""}
@@ -106,11 +106,11 @@ export function openDirectory(access, api, openGuild) {
   function showRequests(){
     const panel=find("#cd-dept-access");
     panel.replaceChildren();
-    panel.hidden=kind!=="department" || access.localDemo || (!serverOnly && !canRequest);
+    panel.hidden=kind!=="department" || access.localDemo;
     if(panel.hidden)return;
     const bar=document.createElement("div");
     bar.className="cd-picker";
-    bar.innerHTML=serverOnly?'<strong>Request to join a department</strong>':'<strong>Department requests</strong>';
+    bar.innerHTML=!canRequest?'<strong>Request to join a department</strong>':'<strong>Department requests</strong>';
     panel.append(bar);
     const button=(container,label,fn)=>{
       const b=document.createElement("button");
@@ -129,7 +129,7 @@ export function openDirectory(access, api, openGuild) {
       finally{busy=false;}
     }
     if(requestError){panel.append(document.createTextNode(requestError));return;}
-    if(serverOnly){
+    if(!canRequest){
       const form=document.createElement("form");
       form.className="cd-picker";
       form.innerHTML='<input aria-label="Department code" placeholder="Department code" maxlength="80" required><button class="cd-primary">Request access</button>';
@@ -184,7 +184,7 @@ export function openDirectory(access, api, openGuild) {
       return;
     }
     if(kind==="member"){
-      setStatus("Approval allows monitoring and access to official departments. Moderation commands still require staff permissions.");
+      setStatus("Approval allows monitoring. Each department requires separate approval. Moderation commands still require staff permissions.");
       if(!rows.length)grid.innerHTML='<div class="cd-empty">No access requests found.</div>';
       for(const row of rows){
         const card=document.createElement("article");
@@ -205,13 +205,13 @@ export function openDirectory(access, api, openGuild) {
       }
       return;
     }
-    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="setup"?"Only managers see unofficial departments. Request server approval to unlock a dashboard.":kind==="department"?"Only server-approved departments appear here.":"");
+    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="setup"?"Only managers see unofficial departments. Request server approval to unlock a dashboard.":kind==="department"?(canRequest?"Manage official departments for this server.":"Only departments you’ve joined appear here."):"");
     if(!rows.length) {
       const empty=document.createElement("div");
       empty.className="cd-empty";
       const needServer=servers && !data.servers.length;
       const title=!manage && needServer?"No server workspace yet":term?"No matches":needServer?"Create your first server":"No departments here yet";
-      const hint=serverOnly && !servers && !term?"Ask a manager for the department code and select its Discord server above.":!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
+      const hint=!manage && !servers && !term?"Ask a manager for the department code and select its Discord server above.":!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
         "Start with a Cindro workspace, then add departments. You can link Discord later.":
         "Create a department and request official status from Unofficial.";
       empty.innerHTML=kind==="request" && !term?
@@ -646,7 +646,7 @@ export function openDirectory(access, api, openGuild) {
     try {
       data=serverOnly?{servers:[{guildId:access.guildId,name:access.guildName,id:access.guildId}],departments:[]}:await api("GET");
       requestError="";
-      if(!access.localDemo && (serverOnly || canRequest)){
+      if(!access.localDemo){
         try{applyRequests((await api("POST",{kind:"departmentAccess",action:"list"})).requests);}
         catch(error){requestError=error.message;}
       }

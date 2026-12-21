@@ -29,7 +29,7 @@
   let activeGuildId = "";
   const sections = {
     bot: new Set(["bot", "roles", "shifts", "staff-access"]),
-    erlc: new Set(["overview", "server", "moderation", "logs", "requests", "staff-roles", "bans", "commands", "sessions", "connection"]),
+    erlc: new Set(["overview", "server", "moderation", "logs", "hr", "requests", "staff-roles", "bans", "commands", "sessions", "connection"]),
   };
   const cindro = location.pathname === "/cindro-dashboard.html";
   if(window.redirectingToCindro)return;
@@ -485,9 +485,11 @@
   }
   function showPage(name) {
     reviewVersion++;
+    $("#page-hr").replaceChildren();
+    if(name==="hr" && (!cindro || !currentAccess?.canView))name="overview";
     $("#page-requests").replaceChildren();
     if(name==="requests" && (!cindro || !currentAccess?.canManageSettings))name="overview";
-    if(name!=="requests" && dashboardMode==="erlc" && currentAccess && !currentAccess.robloxLinked){
+    if(!["requests","hr"].includes(name) && dashboardMode==="erlc" && currentAccess && !currentAccess.robloxLinked){
       if(!currentAccess.erlcConfigured && currentAccess.canManageSettings)name="connection";
       else return showRobloxGate();
     }
@@ -501,7 +503,7 @@
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
     if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="bot";toast("Manage Server is required to change this server’s settings.","error");}
     if (panelOnly() && name!=="logs") name = "moderation";
-    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles","logs","requests"].includes(name)) {
+    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles","logs","requests","hr"].includes(name)) {
       name = currentAccess.canManageSettings ? "connection" : "overview";
     }
     if(name==="connection")showAuthorization($("#erlcAuthSlot"),activeGuildId);
@@ -513,6 +515,17 @@
     showTeleports(name);
     panel.show(name);
     if(name==="requests")reviewRequests();
+    if(name==="hr"){
+      const mount=document.createElement("div"),guild=activeGuildId,access=currentAccess;
+      $("#page-hr").append(mount);
+      import("./cindro-hr.js?v=1").then(({openHR})=>{
+        if(!mount.isConnected || currentAccess!==access)return;
+        openHR(mount,body=>{
+          if(currentAccess!==access || activeGuildId!==guild)throw Error("Server changed.");
+          return request("/api/erlc/directory",sessionToken,"POST",{kind:"shiftHR",...body},guild);
+        },access.guildName);
+      }).catch(()=>{mount.textContent="Unable to load activity. Refresh to retry.";});
+    }
     if(name==="logs" && cindro) openLogs(); else closeLogs();
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="sessions") editSession();
@@ -529,6 +542,13 @@
     history.replaceState(null, "", locationWithMode);
     $$("[data-dashboard]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.dashboard === mode)));
     $$("[data-dashboard-nav]").forEach(node => node.hidden = node.dataset.dashboardNav !== mode);
+    const hrButton=$("nav [data-page=hr]"), access=currentAccess;
+    hrButton.hidden=true;
+    if(cindro && mode==="erlc" && access.canView){
+      request("/api/erlc/directory",sessionToken,"POST",{kind:"shiftHR",action:"check"}).then(result=>{
+        if(currentAccess===access && dashboardMode==="erlc")hrButton.hidden=!result.allowed;
+      }).catch(()=>{});
+    }
     $("nav [data-page=requests]").hidden=!cindro || mode!=="erlc" || !currentAccess.canManageSettings;
     const connected = currentAccess.erlcConfigured;
     $("#erlcSetupNeeded").hidden = connected;
@@ -1072,7 +1092,7 @@
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const {openDirectory} = await import("./cindro-directory.js?v=all-depts-1");
+        const {openDirectory} = await import("./cindro-directory.js?v=hr-1");
         if (button !== directoryButton || access !== currentAccess) return;
         button.disabled = false;
         openDirectory({...access,entry,signOut,noAccess:!access.canView&&!panelOnly(),refreshAccess:()=>loadDashboardAccess(activeGuildId),

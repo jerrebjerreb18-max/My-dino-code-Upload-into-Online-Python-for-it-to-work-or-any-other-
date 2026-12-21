@@ -231,6 +231,7 @@
     </div>
     <div class="workspace-picker field"><label for="workspaceGuild">Discord server</label><select id="workspaceGuild" data-workspace-picker></select><small id="sideServerState">Checking ER:LC…</small></div>
     <nav aria-label="Dashboard navigation">
+      <button class="nav-item" data-page="hr" hidden><span class="nav-icon">◷</span>HR activity log</button>
       <button class="nav-item" data-page="requests" hidden><span class="nav-icon">☷</span>Requests</button>
       <p class="nav-label" data-dashboard-nav="erlc">Cindro · ER:LC <span style="color:var(--mint);letter-spacing:normal;text-transform:none;white-space:nowrap">v0.6.0 Beta</span></p><div class="nav-group" data-dashboard-nav="erlc">
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
@@ -269,6 +270,7 @@
         </div>
       </section>
       <section class="page" id="page-server" data-title="Live server"><div class="page-head"><div><p class="eyebrow">LIVE / ER:LC</p><h1>Live server</h1><p class="sub">Refresh the server connection and current player roster.</p></div><button class="btn primary" data-action="connect">↻ Refresh server</button></div><div class="grid stats compact-stats"><article class="card stat"><div class="stat-label">Server status</div><div class="stat-value status-value" id="serverPageStatus">—</div><div class="stat-hint" id="serverPageName">Private server</div></article><article class="card stat"><div class="stat-label">Players online</div><div class="stat-value" id="serverPagePlayers">—</div><div class="stat-hint">Active roster</div></article><article class="card stat"><div class="stat-label">Max players</div><div class="stat-value" id="serverPageCapacity">—</div><div class="stat-hint">Server capacity</div></article><article class="card stat"><div class="stat-label">Last synced</div><div class="stat-value small-value" id="serverPageUpdated">—</div><div class="stat-hint">Refresh at any time</div></article></div><article class="card"><div class="card-title"><h3>Current roster</h3><span id="rosterCount">0 players</span></div><div class="table-wrap" id="playersTable"><div class="empty"><strong>Roster is not loaded</strong>Use refresh to fetch the live player list.</div></div></article></section>
+      <section class="page" id="page-hr" data-title="HR activity log"></section>
       <section class="page" id="page-requests" data-title="Requests"></section>
       <section class="page" id="page-logs" data-title="Logs" aria-label="Server logs"></section>
       <section class="page" id="page-moderation" data-title="Moderation">
@@ -419,5 +421,5 @@
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm5" defer></script>
 <script src="dashboard-panels.js?v=panels-1" defer></script>
-<script src="dashboard-app.js?v=inbox-1" defer></script>
+<script src="dashboard-app.js?v=hr-1" defer></script>
 </body></html>

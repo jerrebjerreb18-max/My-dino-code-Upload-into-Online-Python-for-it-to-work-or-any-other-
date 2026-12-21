@@ -1,3 +1,4 @@
+import {openHR} from "./cindro-hr.js?v=1";
 import {openDispatch} from "./cindro-dispatch.js?v=chirp";
 import {services,suggestService,checkReport,needsPlayer} from "./cindro-duty.js";
 import {openPartnerMap} from "./cindro-map.js?v=remote-1";
@@ -388,7 +389,8 @@ export function openDirectory(access, api, openGuild) {
         <button class="cd-return">← Departments</button>
         <button data-view="overview">${icon("departments")} Overview</button>
         <button data-view="report">${icon("edit")} New report</button>
-        <button data-view="history">${icon("servers")} Activity log</button>
+        <button data-view="history">${icon("servers")} My activity</button>
+        <button data-view="hr" hidden>HR activity log</button>
         <button class="cd-radio-toggle" aria-expanded="false" aria-controls="cd-dispatch">${icon("radio")} Dispatch</button>
         <button class="cd-map-toggle" aria-pressed="false" aria-controls="cd-map">${icon("map")} Partner map</button>
       </nav>
@@ -404,6 +406,7 @@ export function openDirectory(access, api, openGuild) {
         <p style="white-space:pre-wrap"><strong>Rules</strong><br>${esc(dept.rules||"None listed")}</p>
       </details>
       <p class="cd-feedback" role="status"></p>
+      <section class="cd-hr" hidden></section>
       <section class="cd-summary">
         <h3>Current shift</h3>
         <p class="cd-since"></p>
@@ -437,10 +440,16 @@ export function openDirectory(access, api, openGuild) {
     let shift=null, cursor;
     radio=openDispatch(find("#cd-dispatch"),find(".cd-radio-toggle"),api,dept,access);
     const views=[...editor.querySelectorAll("[data-view]")];
+    const hr=find(".cd-hr"), hrTab=find('[data-view="hr"]');
+    const hrAPI=fields=>api("POST",{kind:"shiftHR",department:dept.id,...fields});
+    if(!access.localDemo)hrAPI({action:"check"}).then(result=>{hrTab.hidden=!result.allowed;}).catch(()=>{});
     function navigate(view){
+      hr.hidden=view!=="hr";
+      if(view==="hr")openHR(hr,hrAPI,dept.name);
+      else hr.replaceChildren();
       for(const button of views)button.setAttribute("aria-pressed",String(button.dataset.view===view));
       find(".cd-summary").hidden=view!=="overview";
-      columns.hidden=view==="map";
+      columns.hidden=view==="map" || view==="hr";
       columns.firstElementChild.hidden=view!=="report";
       columns.lastElementChild.hidden=view==="report";
       columns.lastElementChild.querySelector("h3").textContent=view==="overview"?"Recent activity":"My activity log";
@@ -477,7 +486,7 @@ export function openDirectory(access, api, openGuild) {
       for(const row of result.entries){
         const li=document.createElement("li");
         const duty=row.type==="Shift";
-        const detail=duty?(row.ended?"Duration "+elapsed(row.ended-row.started):"Currently on duty"):
+        const detail=duty?(row.ended?"Duration "+elapsed(row.credited??(row.ended-row.started)):"Currently on duty"):
           (row.player?"@"+row.player+" · ":"")+row.location;
         li.innerHTML=`<strong>${esc(duty?(row.ended?"Completed shift":"Shift started"):row.type)}</strong>
           <time>${esc(stamp(row.started))}</time>

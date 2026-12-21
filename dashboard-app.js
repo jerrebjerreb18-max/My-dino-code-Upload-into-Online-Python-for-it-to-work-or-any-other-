@@ -29,7 +29,7 @@
   let activeGuildId = "";
   const sections = {
     bot: new Set(["bot", "roles", "shifts", "staff-access"]),
-    erlc: new Set(["overview", "server", "moderation", "logs", "staff-roles", "bans", "commands", "sessions", "connection"]),
+    erlc: new Set(["overview", "server", "moderation", "logs", "requests", "staff-roles", "bans", "commands", "sessions", "connection"]),
   };
   const cindro = location.pathname === "/cindro-dashboard.html";
   if(window.redirectingToCindro)return;
@@ -419,8 +419,75 @@
       finally{clearTimeout(waiting);submit.disabled=false;submit.textContent=submit.dataset.sent?"Resend in-game code":label}
     });
   }
+  let reviewVersion=0;
+  async function reviewRequests(feedback=""){
+    const root=$("#page-requests"), access=currentAccess, guild=activeGuildId, version=++reviewVersion;
+    if(!cindro || !access?.canManageSettings || !guild)return;
+    const valid=()=>version===reviewVersion && access===currentAccess && guild===activeGuildId && root.classList.contains("active");
+    const directory="/api/erlc/directory", join="/api/erlc/join";
+    const fetchRows=(path,body)=>request(path,sessionToken,body?"POST":"GET",body??undefined,guild);
+    root.innerHTML='<div class="page-head"><div><h1>Requests</h1><p class="sub"></p></div><button class="btn">Refresh requests</button></div><div class="grid" aria-live="polite"></div>';
+    root.querySelector(".sub").textContent=access.guildName;
+    root.querySelector("button").onclick=()=>reviewRequests();
+    if(feedback){
+      const notice=document.createElement("p");
+      notice.setAttribute("role","status");
+      notice.textContent=feedback;
+      root.querySelector(".page-head").after(notice);
+    }
+    if(!access.robloxLinked && access.erlcConfigured){
+      const link=document.createElement("button");
+      link.className="btn small";
+      link.textContent="Link Roblox for game tools";
+      link.onclick=()=>showPage("overview");
+      root.querySelector(".sub").after(link);
+    }
+    const grid=root.querySelector(".grid");
+    const groups=[
+      ["Parent server requests",directory,null,data=>(data.links||[]).filter(r=>r.incoming && r.state==="pending"),"parent"],
+      ["Department membership",directory,{kind:"departmentAccess",action:"list"},data=>data.requests.filter(r=>!r.approved),"departmentAccess"],
+      ["Moderator dashboard access",join,null,data=>data.members.filter(r=>!r.approved),"dashboard"]
+    ];
+    await Promise.all(groups.map(async ([heading,path,body,read,kind])=>{
+      const section=document.createElement("section");
+      section.innerHTML='<h2>'+heading+'</h2><p class="sub">Loading…</p>';
+      grid.append(section);
+      const note=section.querySelector("p");
+      try{
+        const rows=read(await fetchRows(path,body));
+        if(!valid())return;
+        note.textContent=rows.length?rows.length+" pending":"No pending requests";
+        for(const row of rows){
+          const parent=kind==="parent", dept=kind==="departmentAccess";
+          const title=dept?row.applicant+" → "+row.name:row.name;
+          const detail=parent?row.home+" → "+row.parent+" · Discord server "+row.sourceGuild+(row.creator?" · Creator "+row.creator:""):"Discord ID "+row.member;
+          const card=document.createElement("article");
+          card.className="card form-card";
+          card.style.overflowWrap="anywhere";
+          card.innerHTML='<h3>'+esc(title)+'</h3><p class="sub">'+esc(detail)+'</p>'+
+            (parent?'<details><summary>Ranks and rules</summary><p style="white-space:pre-wrap">'+esc(row.ranks||"No ranks listed")+'<br>'+esc(row.rules||"No rules listed")+'</p></details>':"")+
+            '<div class="section-row"><button class="btn primary">Approve</button><button class="btn">Decline</button></div><p role="status"></p>';
+          section.append(card);
+          card.querySelectorAll("button").forEach((btn,i)=>btn.onclick=async()=>{
+            if(!valid() || !confirm(btn.textContent+" "+title+" for "+access.guildName+"?"))return;
+            const controls=root.querySelectorAll("button");
+            controls.forEach(b=>b.disabled=true);
+            try{
+              await fetchRows(path,{...(kind==="dashboard"?{}:{kind}),id:row.id,action:i?"decline":parent?"accept":"approve"});
+              if(valid())await reviewRequests((i?"Declined":"Approved")+" — "+title);
+            }catch(error){
+              if(valid())card.querySelector("[role=status]").textContent=error.message;
+            }finally{controls.forEach(b=>b.disabled=false);}
+          });
+        }
+      }catch(error){if(valid())note.textContent=error.message;}
+    }));
+  }
   function showPage(name) {
-    if(dashboardMode==="erlc" && currentAccess && !currentAccess.robloxLinked){
+    reviewVersion++;
+    $("#page-requests").replaceChildren();
+    if(name==="requests" && (!cindro || !currentAccess?.canManageSettings))name="overview";
+    if(name!=="requests" && dashboardMode==="erlc" && currentAccess && !currentAccess.robloxLinked){
       if(!currentAccess.erlcConfigured && currentAccess.canManageSettings)name="connection";
       else return showRobloxGate();
     }
@@ -434,7 +501,7 @@
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
     if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="bot";toast("Manage Server is required to change this server’s settings.","error");}
     if (panelOnly() && name!=="logs") name = "moderation";
-    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles","logs"].includes(name)) {
+    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles","logs","requests"].includes(name)) {
       name = currentAccess.canManageSettings ? "connection" : "overview";
     }
     if(name==="connection")showAuthorization($("#erlcAuthSlot"),activeGuildId);
@@ -445,6 +512,7 @@
     $("#sidebar").classList.remove("open");
     showTeleports(name);
     panel.show(name);
+    if(name==="requests")reviewRequests();
     if(name==="logs" && cindro) openLogs(); else closeLogs();
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="sessions") editSession();
@@ -461,6 +529,7 @@
     history.replaceState(null, "", locationWithMode);
     $$("[data-dashboard]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.dashboard === mode)));
     $$("[data-dashboard-nav]").forEach(node => node.hidden = node.dataset.dashboardNav !== mode);
+    $("nav [data-page=requests]").hidden=!cindro || mode!=="erlc" || !currentAccess.canManageSettings;
     const connected = currentAccess.erlcConfigured;
     $("#erlcSetupNeeded").hidden = connected;
     $("#erlcOverviewContent").hidden = !connected;
@@ -938,7 +1007,7 @@
   }));
   $("#menuButton").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
   async function refresh(){const connected=await loadHealth();if(connected){const jobs=[loadServer()];if(currentAccess&&currentAccess.canModerate)jobs.push(loadBans());await Promise.all(jobs);toast("Server data refreshed.","success");}else toast("ER:LC API unavailable. No command was sent.","error");}
-  $("#refreshButton").addEventListener("click",()=>dashboardMode === "bot" ? loadDashboardAccess() : logView ? $("#page-logs [data-reload]")?.click() : refresh());
+  $("#refreshButton").addEventListener("click",()=>dashboardMode === "bot" ? loadDashboardAccess() : $("#page-requests").classList.contains("active") ? reviewRequests() : logView ? $("#page-logs [data-reload]")?.click() : refresh());
   $$("[data-action='connect']").forEach(node=>node.addEventListener("click",async()=>{node.disabled=true;try{if(await loadHealth()){toast("ER:LC API connection is active.","success");await loadServer();}else toast("Could not connect. Check the private-server key.","error");}finally{node.disabled=false;}}));
   $$("[data-action='load-bans']").forEach(node=>node.addEventListener("click",loadBans));
   $("[data-action='check-ban']").addEventListener("click",()=>openPageForCommand("/server check"));

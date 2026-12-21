@@ -1,6 +1,6 @@
 import {openDispatch} from "./cindro-dispatch.js";
 import {services,suggestService,checkReport,needsPlayer} from "./cindro-duty.js";
-import {openPartnerMap} from "./cindro-map.js";
+import {openPartnerMap} from "./cindro-map.js?v=remote-1";
 
 const symbols = {
   radio:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6"/>',

@@ -44,14 +44,14 @@ export function openPartnerMap(panel,api,dept,demo) {
   const filter=el(".cd-unit-filter");
   const units=new Map();
   let selected="", mode="all", level=1, x=0, z=0, drag, ready=false;
-  let shiftId, closed=false, generation=0, timer, expiry, lastUpdate=0;
+  let dispatchMode=false, shiftId, closed=false, generation=0, timer, expiry, lastUpdate=0;
 
   function layer(){
     ready=false;
     loading.textContent="Loading map…";
     image.hidden=pins.hidden=true;
     const variant=postal.getAttribute("aria-pressed")==="true"?"postals":"blank";
-    image.src=(demo?"maps/":"https://api.erlc.gg/maps/")+season.value+"_"+variant+".png";
+    image.src=(demo?"maps/":"assets/erlc-maps/")+season.value+"_"+variant+(demo?".png":".webp");
   }
   image.onload=()=>{
     if(image.naturalWidth!==size || image.naturalHeight!==size){
@@ -63,7 +63,7 @@ export function openPartnerMap(panel,api,dept,demo) {
     loading.textContent="";
     draw();
   };
-  image.onerror=()=>{loading.textContent="Map unavailable. Try another layer.";};
+  image.onerror=()=>{if(image.src.endsWith(".webp")){image.src="https://api.erlc.gg/maps/"+image.src.split("/").pop().replace(".webp",".png");return;} loading.textContent="Map unavailable. Try another layer.";};
   season.onchange=layer;
   postal.onclick=()=>{
     postal.setAttribute("aria-pressed",String(postal.getAttribute("aria-pressed")!=="true"));
@@ -214,7 +214,7 @@ export function openPartnerMap(panel,api,dept,demo) {
   function timestamp(){
     if(!lastUpdate)return;
     const ago=Math.max(0,Math.floor((Date.now()-lastUpdate)/1000));
-    state.textContent=(demo?"Simulated units":"Same ER:LC team")+" · "+(ago<2?"just updated":ago+"s ago");
+    state.textContent=(demo?"Simulated units":dispatchMode?"Remote dispatch":"Same ER:LC team")+" · "+(ago<2?"just updated":ago+"s ago");
   }
   const clock=setInterval(timestamp,1000);
   async function poll(epoch){
@@ -227,12 +227,12 @@ export function openPartnerMap(panel,api,dept,demo) {
         wait=Math.max(wait,data.retryMs);
         if(!lastUpdate)state.textContent="Waiting for ER:LC to refresh…";
       }else{
-        update(data.pins);
+        dispatchMode=!!data.dispatchMode; update(data.pins);
         badge.textContent=demo?"Demo":data.pins.length?"Live":"";
         lastUpdate=Date.now();
         timestamp();
         if(data.message){lastUpdate=0;state.textContent=data.message;}
-        help.textContent=data.pins.some(p=>!p.self)?"Select a unit to follow. Drag to stop following.":data.message?"":"No partners with a position on your team yet.";
+        help.textContent=data.pins.some(p=>!p.self)?"Select a unit to follow. Drag to stop following.":data.message?"":dispatchMode?"No on-duty partners have a live in-game position.":"No partners with a position on your team yet.";
         clearTimeout(expiry);
         expiry=setTimeout(()=>{clear();state.textContent="Waiting for fresh positions…";},25000);
       }

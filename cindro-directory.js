@@ -44,7 +44,7 @@ export function openDirectory(access, api, openGuild) {
         <button data-tab="department">${icon("departments")} ${canRequest?"Manage departments":"Departments"} <span></span></button>
         ${canRequest?'<button data-tab="request">Official requests <span></span></button>':""}
         ${canRequest?'<button data-tab="member">Access requests <span></span></button>':""}
-        ${canRequest?'<button data-tab="setup">Unofficial <span></span></button>':""}
+        ${!access.localDemo?'<button data-tab="setup">Unofficial <span></span></button>':""}
         <button class="cd-primary" id="cd-new"></button>
       </div>
       <div class="cd-tools">
@@ -153,9 +153,7 @@ export function openDirectory(access, api, openGuild) {
   }
   function applyRequests(rows){
     requests=rows;
-    if(serverOnly)data.departments=rows.filter(r=>r.approved).map(r=>({
-      id:r.department,official:true,ranks:r.ranks,rules:r.rules,name:r.name,service:r.service,onDuty:r.onDuty,serverId:null
-    }));
+
   }
   function list() {
     if(!data) return;
@@ -205,13 +203,13 @@ export function openDirectory(access, api, openGuild) {
       }
       return;
     }
-    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="setup"?"Only managers see unofficial departments. Request server approval to unlock a dashboard.":kind==="department"?(canRequest?"Manage official departments for this server.":"Only departments you’ve joined appear here."):"");
+    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="setup"?"Create a draft, then request a parent server. Its managers must approve your department before you can open the dashboard.":kind==="department"?(canRequest?"Manage official departments for this server.":"Join a department with a code or create one with New department."):"");
     if(!rows.length) {
       const empty=document.createElement("div");
       empty.className="cd-empty";
       const needServer=servers && !data.servers.length;
       const title=!manage && needServer?"No server workspace yet":term?"No matches":needServer?"Create your first server":"No departments here yet";
-      const hint=!manage && !servers && !term?"Ask a manager for the department code and select its Discord server above.":!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
+      const hint=kind==="setup" && !term?"Choose New department. You’ll need a parent server code to request approval.":!manage && !servers && !term?"Ask a manager for the department code and select its Discord server above.":!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
         "Start with a Cindro workspace, then add departments. You can link Discord later.":
         "Create a department and request official status from Unofficial.";
       empty.innerHTML=kind==="request" && !term?
@@ -241,7 +239,7 @@ export function openDirectory(access, api, openGuild) {
         image.onload=()=>card.querySelector(".cd-initial").replaceChildren(image);
         image.src=imageUrl;
       }
-      if(manage && !servers && !row.linked && kind!=="request")card.querySelector("button").onclick=()=>edit("department",row);
+      if((manage || (row.mine && kind==="setup" && affiliation(row)?.state!=="pending")) && !servers && !row.linked && kind!=="request")card.querySelector("button").onclick=()=>edit("department",row);
       else card.querySelector("button").remove();
       function action(label,fn,mark) {
         const button=document.createElement("button");
@@ -271,6 +269,7 @@ export function openDirectory(access, api, openGuild) {
         policy.textContent="Ranks\n"+(row.ranks||"None listed")+"\n\nRules\n"+(row.rules||"None listed");
         details.append(policy);
         info.after(details);
+        if(row.creator)info.textContent+=" · Created by Discord ID "+row.creator;
         if(incoming) {
           action("Approve department",()=>changeLink("accept",row),"departments");
           action("Decline",()=>changeLink("decline",row),"close");
@@ -291,10 +290,10 @@ export function openDirectory(access, api, openGuild) {
         if(parent && !row.linked) card.querySelector("p").textContent+=" · "+
           ({pending:"Requested",approved:"Parent",declined:"Declined"})[parent.state]+" · "+parent.parent;
         if(row.linked) card.querySelector("p").textContent+=" · Reports stay in the home server.";
-        if(canRequest) {
+        if(canRequest || (row.mine && kind==="setup")) {
           if(parent?.state==="approved") action("Unlink",()=>changeLink("unlink",parent),"close");
           else if(parent?.state==="pending") action("Cancel request",()=>changeLink("cancel",parent),"close");
-          else action("Request official status",()=>requestParent(row),"servers");
+          else action("Request parent",()=>requestParent(row),"servers");
         }
       }
       grid.append(card);
@@ -306,7 +305,7 @@ export function openDirectory(access, api, openGuild) {
     filter=serverId;
     search.value="";
     const needsServer=!data.servers.length;
-    add.hidden=!manage || kind==="server" || serverOnly;
+    add.hidden=kind==="server";
     add.innerHTML=icon("add")+(kind==="server"?"New server":"New department");
     add.onclick=()=>edit("department",null,filter);
     if(kind==="request" || kind==="member"){
@@ -341,7 +340,7 @@ export function openDirectory(access, api, openGuild) {
       if(action==="accept")select("department",item.serverId);
       else if(action==="unlink")await load("department");
       else select(kind,filter);
-      setStatus({accept:"Department approved. Its home dashboard is unlocked.",decline:"Request declined.",request:"Request sent. Check Official requests for the decision.",cancel:"Request removed.",unlink:"Department unlinked."}[action]);
+      setStatus({accept:"Department approved. Its home dashboard is unlocked.",decline:"Request declined.",request:"Request sent. Check Unofficial for the status. Approved departments appear under Departments.",cancel:"Request removed.",unlink:"Department unlinked."}[action]);
     } catch(error) {
       if(editor.hidden)setStatus(error.message);
       else find(".cd-editor [role=alert]").textContent=error.message;
@@ -354,10 +353,10 @@ export function openDirectory(access, api, openGuild) {
     find(".cd-body").hidden=true;
     editor.hidden=false;
     editor.innerHTML=`<form>
-      <h3>Request official status</h3>
+      <h3>Request parent</h3>
       <p>Ask a manager of the parent server to open My dashboards → Moderator dashboards → Copy server code.</p>
       <label>Server code<input name="code" required maxlength="40" autocomplete="off" placeholder="Paste server code"></label>
-      <p>Their managers will see <strong>${esc(item.name)}</strong>, its type, ranks, rules, workspace name and Discord server ID. Approval unlocks your dashboard. Your team, duty logs and permissions stay here.</p>
+      <p>Their managers will see <strong>${esc(item.name)}</strong>, its type, ranks, rules, workspace name, Discord server ID and your Discord ID. Approval unlocks your dashboard. Your team, duty logs and permissions stay here.</p>
       <div role="alert"></div>
       <div class="cd-controls"><button type="button" class="cd-cancel">Cancel</button><button class="cd-primary">Send request</button></div>
     </form>`;
@@ -562,7 +561,7 @@ export function openDirectory(access, api, openGuild) {
     (add.hidden?search:add).focus();
   }
   function edit(type,item,preferred=""){
-    if(!manage)return;
+    if(!manage && (type!=="department" || (item && !item.mine)))return;
     const server=type==="server";
     const title=(item?"Edit ":"New ")+type;
     const linkedElsewhere=server && item?.guildId && (item.guildId!==access.guildId || !access.canManageSettings);
@@ -594,6 +593,7 @@ export function openDirectory(access, api, openGuild) {
     if(server) fields.guild.value=item?(item.guildId||""):(canLink?access.guildId:"");
     else fields.parent.value=item?item.serverId||"":preferred||data.servers.find(s=>s.guildId===access.guildId)?.id||"";
     if(!server){
+      if(!manage){fields.parent.value="";fields.parent.closest("label").hidden=true;}
       fields.ranks.value=item?.ranks||"";
       fields.rules.value=item?.rules||"";
       const service=fields.namedItem("service");
@@ -615,7 +615,7 @@ export function openDirectory(access, api, openGuild) {
         if(!dialog.open)return;
         back();
         select(server?"server":item?.official || access.localDemo?"department":"setup");
-        setStatus(method==="DELETE"?"Removed from Cindro.":!server && !item?"Department created. Request official status to unlock its dashboard.":(server?"Server":"Department")+(item?" updated.":" created."));
+        setStatus(method==="DELETE"?"Removed from Cindro.":!server && !item?"Draft saved. Choose Request parent to send it for approval.":(server?"Server":"Department")+(item?" updated.":" created."));
       } catch(error) {
         alert.textContent=error.message;
       } finally {
@@ -644,7 +644,7 @@ export function openDirectory(access, api, openGuild) {
     setStatus("Loading your servers…");
     grid.replaceChildren();
     try {
-      data=serverOnly?{servers:[{guildId:access.guildId,name:access.guildName,id:access.guildId}],departments:[]}:await api("GET");
+      data=serverOnly?await api("POST",{kind:"myDepartments"}):await api("GET");
       requestError="";
       if(!access.localDemo){
         try{applyRequests((await api("POST",{kind:"departmentAccess",action:"list"})).requests);}

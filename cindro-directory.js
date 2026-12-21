@@ -28,7 +28,7 @@ export function openDirectory(access, api, openGuild) {
   const find = sel => dialog.querySelector(sel);
   let dutyTimer, map, radio;
   let data, kind="server", filter="", busy=false;
-  const serverName = id => data.servers.find(s=>s.id===id)?.name;
+  const serverName = id => !id?"Independent":data.servers.find(s=>s.id===id)?.name;
   const guildFor = id => id && access.guilds.find(g=>g.id===id);
   dialog.innerHTML = `
     <div class="cd-head">
@@ -89,11 +89,11 @@ export function openDirectory(access, api, openGuild) {
     if(!rows.length) {
       const empty=document.createElement("div");
       empty.className="cd-empty";
-      const needServer=!data.servers.length;
+      const needServer=servers && !data.servers.length;
       const title=!manage && needServer?"No server workspace yet":term?"No matches":needServer?"Create your first server":"No departments here yet";
       const hint=!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
         "Start with a Cindro workspace, then add departments. You can link Discord later.":
-        "Create a department for "+(filter?esc(serverName(filter)):"one of your servers")+".";
+        "Create a department now and request a parent server later.";
       empty.innerHTML=kind==="request" && !term?
         "<h3>No open requests</h3><p>Share a server code from Servers, or choose Request parent on your department.</p>":
         `${icon(servers?"servers":"departments")}<h3>${title}</h3><p>${hint}</p>`;
@@ -177,8 +177,8 @@ export function openDirectory(access, api, openGuild) {
     search.value="";
     const needsServer=!data.servers.length;
     add.hidden=!manage;
-    add.innerHTML=icon("add")+(kind==="server" || needsServer?"New server":"New department");
-    add.onclick=()=>edit(needsServer?"server":kind,null,filter);
+    add.innerHTML=icon("add")+(kind==="server"?"New server":"New department");
+    add.onclick=()=>edit(kind,null,filter);
     if(kind==="request"){
       add.textContent="Refresh requests";
       add.onclick=()=>load("request");
@@ -410,7 +410,7 @@ export function openDirectory(access, api, openGuild) {
         ${linkedElsewhere?option(item.guildId,guildFor(item.guildId)?.name||"Existing link"):""}
       </select></label>
       <p>This workspace is shared with this Discord server’s authorized staff. Link it to enable the partner map and dispatch.</p>`:
-      `<label>Home server<select required name="parent">${data.servers.map(s=>option(s.id,s.name)).join("")}</select></label>
+      `<label>Home server (optional)<select name="parent"><option value="">Independent</option>${data.servers.map(s=>option(s.id,s.name)).join("")}</select></label>
       <label>Department type<select name="service">${Object.entries(services).map(([id,s])=>option(id,s.name)).join("")}</select></label>`}
       <div role="alert"></div>
       <div class="cd-controls">
@@ -423,7 +423,7 @@ export function openDirectory(access, api, openGuild) {
     const name=fields.namedItem("name");
     name.value=item?.name||"";
     if(server) fields.guild.value=item?(item.guildId||""):(canLink?access.guildId:"");
-    else fields.parent.value=item?.serverId||preferred||data.servers.find(s=>s.guildId===access.guildId)?.id||data.servers[0].id;
+    else fields.parent.value=item?item.serverId||"":preferred||"";
     if(!server){
       const service=fields.namedItem("service");
       service.value=item?.service || "general";
@@ -458,7 +458,7 @@ export function openDirectory(access, api, openGuild) {
       if(server) {
         if(fields.guild.value!==item?.guildId) body.guildId=fields.guild.value||null;
       }
-      else {body.serverId=fields.parent.value;body.service=fields.service.value;}
+      else {body.serverId=fields.parent.value||null;body.service=fields.service.value;}
       save(item?"PUT":"POST",body);
     };
     if(item) find(".cd-delete").onclick=()=>{

@@ -41,7 +41,7 @@ export function openDirectory(access, api, openGuild) {
     <div class="cd-body">
       <div class="cd-tabs">
         <button data-tab="server">${icon("servers")} Moderator dashboards <span></span></button>
-        <button data-tab="department">${icon("departments")} ${canRequest?"Manage departments":"Departments"} <span></span></button>
+        <button data-tab="department">${icon("departments")} ${canRequest?"All departments":"Departments"} <span></span></button>
         ${canRequest?'<button data-tab="request">Official requests <span></span></button>':""}
         ${canRequest?'<button data-tab="member">Access requests <span></span></button>':""}
         <button class="cd-primary" id="cd-new"></button>
@@ -94,9 +94,9 @@ export function openDirectory(access, api, openGuild) {
     const links=data.links||[];
     if(tab==="server") return access.noAccess?[]:data.servers.filter(s=>s.guildId===access.guildId);
     if(tab==="request") return links.filter(l=>l.state!=="approved");
-    const linked=links.filter(l=>l.incoming && l.state==="approved" && !l.outgoing)
+    const linked=links.filter(l=>l.incoming && !l.outgoing && (l.state==="approved" || (canRequest && l.state==="pending")))
       .map(l=>({...l,linked:true}));
-    return data.departments.filter(d=>d.official || access.localDemo).concat(linked);
+    return data.departments.filter(d=>canRequest || d.official || access.localDemo).concat(linked);
   }
   const affiliation=row=>row.linked?row:data.links?.find(l=>l.outgoing && l.department===row.id);
   const belongs=(row,id)=>row.serverId===id || (!row.linked && data.links?.some(l=>
@@ -153,13 +153,22 @@ export function openDirectory(access, api, openGuild) {
     requests=rows;
 
   }
+  function departmentPolicy(row){
+    const details=document.createElement("details");
+    details.innerHTML="<summary>Ranks and rules</summary>";
+    const policy=document.createElement("p");
+    policy.style.whiteSpace="pre-wrap";
+    policy.textContent="Ranks\n"+(row.ranks||"None listed")+"\n\nRules\n"+(row.rules||"None listed");
+    details.append(policy);
+    return details;
+  }
   function list() {
     if(!data) return;
     const servers=kind==="server";
     const term=search.value.trim().toLowerCase();
     const items=rowsFor(kind);
-    // Drafts share the creation screen but never count as accessible dashboards.
-    if(kind==="department" && !access.localDemo)items.push(...data.departments.filter(d=>!d.official));
+    // The administrative inventory already includes drafts. Personal totals only count dashboards.
+    if(kind==="department" && !access.localDemo && !canRequest)items.push(...data.departments.filter(d=>!d.official));
     const rows=items.filter(row => (servers || !filter || belongs(row,filter)) &&
       row.name.toLowerCase().includes(term));
     if(sort.value==="az") rows.sort((a,b)=>a.name.localeCompare(b.name));
@@ -204,7 +213,7 @@ export function openDirectory(access, api, openGuild) {
       }
       return;
     }
-    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="department"?"Default ER:LC teams are open to everyone in-game. Only custom departments need parent approval.":"");
+    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="department"?(canRequest?"Showing all departments for this Discord server, including drafts, requests and linked departments.":"Default ER:LC teams are open to everyone in-game. Only custom departments need parent approval."):"");
     if(!rows.length) {
       const empty=document.createElement("div");
       empty.className="cd-empty";
@@ -221,7 +230,7 @@ export function openDirectory(access, api, openGuild) {
     }
     for(const row of rows) {
       const card=document.createElement("article");
-      const count=servers?rowsFor("department").filter(d=>belongs(d,row.id)).length:0;
+      const count=servers?rowsFor("department").filter(d=>canRequest || belongs(d,row.id)).length:0;
       const guild=guildFor(row.guildId);
       const link=guild?.name;
       const imageUrl=guild?.icon;
@@ -251,26 +260,20 @@ export function openDirectory(access, api, openGuild) {
       }
       if(servers) {
         action("Open dashboard",()=>{close();openGuild(row.guildId);},"arrow");
-        if(!serverOnly)action(count+(count===1?" department":" departments"),()=>select("department",row.id),"arrow");
+        if(!serverOnly)action(count+(count===1?" department":" departments"),()=>canRequest?load("department"):select("department",row.id),"arrow");
         if(canRequest && !serverOnly) action("Copy server code",async()=>{
           try {
             await navigator.clipboard.writeText(row.id);
             setStatus("Code copied for "+row.name+". Send it privately to the department manager.");
           } catch {setStatus("Server code for "+row.name+" · "+row.id);}
         },"servers");
-      } else if(kind==="request") {
+      } else if(kind==="request" || (row.linked && row.state==="pending")) {
         const info=document.createElement("p");
         const incoming=row.incoming && row.state==="pending";
-        info.textContent=(services[row.service]?.name||"Department")+" · "+(row.state==="declined"?"Declined":incoming?"Incoming":"Sent")+" · Discord server "+
+        info.textContent=(services[row.service]?.name||"Department")+" · "+(row.state==="declined"?"Declined":incoming?"Awaiting approval":"Sent")+" · Discord server "+
           (incoming?row.sourceGuild:row.parentGuild)+" · "+new Date(row.created).toLocaleDateString();
         card.querySelector(".cd-actions").before(info);
-        const details=document.createElement("details");
-        details.innerHTML="<summary>Ranks and rules</summary>";
-        const policy=document.createElement("p");
-        policy.style.whiteSpace="pre-wrap";
-        policy.textContent="Ranks\n"+(row.ranks||"None listed")+"\n\nRules\n"+(row.rules||"None listed");
-        details.append(policy);
-        info.after(details);
+        info.after(departmentPolicy(row));
         if(row.creator)info.textContent+=" · Created by Discord ID "+row.creator;
         if(incoming) {
           action("Approve department",()=>changeLink("accept",row),"departments");
@@ -291,7 +294,12 @@ export function openDirectory(access, api, openGuild) {
         },"departments");
         if(parent && !row.linked) card.querySelector("p").textContent+=" · "+
           ({pending:"Requested",approved:"Parent",declined:"Declined"})[parent.state]+" · "+parent.parent;
-        if(row.linked) card.querySelector("p").textContent+=" · Reports stay in the home server.";
+        if(row.linked) {
+          card.querySelector("p").textContent+=" · Reports stay in the home server.";
+          card.querySelector(".cd-actions").before(departmentPolicy(row));
+        }
+        if(canRequest && draft && parent?.incoming && parent.state==="pending")
+          action("Review request",()=>select("request"),"departments");
         if(canRequest || (row.mine && draft)) {
           if(parent?.state==="approved") action("Unlink",()=>changeLink("unlink",parent),"close");
           else if(parent?.state==="pending") action("Cancel request",()=>changeLink("cancel",parent),"close");
@@ -318,7 +326,7 @@ export function openDirectory(access, api, openGuild) {
       tab.setAttribute("aria-pressed",String(tab.dataset.tab===kind));
       tab.querySelector("span").textContent=tab.dataset.tab==="member"?(data.members||[]).filter(r=>!r.approved).length:rowsFor(tab.dataset.tab).length;
     }
-    parentFilter.hidden=kind!=="department" || needsServer;
+    parentFilter.hidden=kind!=="department" || needsServer || canRequest;
     parentFilter.innerHTML=option("","All servers")+data.servers.map(s=>option(s.id,s.name)).join("");
     parentFilter.value=filter;
     if(serverOnly)parentFilter.hidden=true;
@@ -339,7 +347,7 @@ export function openDirectory(access, api, openGuild) {
       data=await api("POST",{kind:"parent",action,id:item.id,code});
       if(!dialog.open)return;
       if(!editor.hidden)back();
-      if(action==="accept")select("department",item.serverId);
+      if(action==="accept")select("department");
       else if(action==="unlink")await load("department");
       else select(kind,filter);
       setStatus({accept:"Department approved. Its home dashboard is unlocked.",decline:"Request declined.",request:"Request sent. Refresh Departments to check approval.",cancel:"Request removed.",unlink:"Department unlinked."}[action]);

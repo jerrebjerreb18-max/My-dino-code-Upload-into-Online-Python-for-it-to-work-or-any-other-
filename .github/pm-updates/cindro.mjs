@@ -25,7 +25,7 @@ if(!page.includes('cindro-dashboard.css') || page.includes('class="pm-site-heade
 writeFileSync("cindro-dashboard.html",page)
 
 // Temporary Pages maintenance override. Turn off when the owner reopens Cindro.
-const maintenance = true && Date.now() >= 1797858135029
+const maintenance = true
 if (maintenance && process.env.GITHUB_ACTIONS === "true") {
   const notice = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

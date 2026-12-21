@@ -1003,7 +1003,7 @@
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const {openDirectory} = await import("./cindro-directory.js?v=join-1");
+        const {openDirectory} = await import("./cindro-directory.js?v=dept-access-1");
         if (button !== directoryButton || access !== currentAccess) return;
         button.disabled = false;
         openDirectory({...access,entry,signOut,noAccess:!access.canView&&!panelOnly(),refreshAccess:()=>loadDashboardAccess(activeGuildId),

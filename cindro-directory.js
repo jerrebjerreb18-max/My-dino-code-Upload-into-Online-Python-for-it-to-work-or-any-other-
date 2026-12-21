@@ -20,7 +20,8 @@ const option = (id,name) => '<option value="'+esc(id)+'">'+esc(name)+'</option>'
 
 export function openDirectory(access, api, openGuild) {
   if (document.getElementById("cd-directory")) return;
-  const serverOnly=!access.directoryEnabled || access.robloxLinked===false;
+  const serverOnly=!access.directoryEnabled;
+  let requests=[], requestError="";
   const manage = access.localDemo || access.canManageSettings;
   const canRequest = manage && !access.localDemo;
   const title="My dashboards";
@@ -41,7 +42,7 @@ export function openDirectory(access, api, openGuild) {
       <div class="cd-tabs">
         <button data-tab="server">${icon("servers")} Moderator dashboards <span></span></button>
         <button data-tab="department">${icon("departments")} Departments <span></span></button>
-        ${canRequest?'<button data-tab="request">Requests <span></span></button>':""}
+        ${canRequest?'<button data-tab="request">Parent requests <span></span></button>':""}
         ${canRequest?'<button data-tab="member">Access requests <span></span></button>':""}
         <button class="cd-primary" id="cd-new"></button>
       </div>
@@ -50,6 +51,7 @@ export function openDirectory(access, api, openGuild) {
         <select aria-label="Filter by server" hidden></select>
         <select aria-label="Sort order"><option value="recent">Newest first</option><option value="az">Name A–Z</option></select>
       </div>
+      <section id="cd-dept-access" hidden></section>
       <div role="status" class="cd-status"></div>
       <div class="cd-grid"></div>
     </div>
@@ -68,7 +70,6 @@ export function openDirectory(access, api, openGuild) {
     exit.setAttribute("aria-label","Log out");
     exit.onclick=access.signOut;
   }else exit.onclick=close;
-  find('[data-tab="department"]').hidden=serverOnly;
   const switcher=document.createElement("select");
   switcher.setAttribute("aria-label","Discord server");
   switcher.innerHTML=access.guilds.map(g=>option(g.id,g.name)).join("");
@@ -100,6 +101,60 @@ export function openDirectory(access, api, openGuild) {
   const affiliation=row=>row.linked?row:data.links?.find(l=>l.outgoing && l.department===row.id);
   const belongs=(row,id)=>row.serverId===id || (!row.linked && data.links?.some(l=>
     l.incoming && l.outgoing && l.state==="approved" && l.department===row.id && l.serverId===id));
+  function showRequests(){
+    const panel=find("#cd-dept-access");
+    panel.replaceChildren();
+    panel.hidden=kind!=="department" || access.localDemo || (!serverOnly && !canRequest);
+    if(panel.hidden)return;
+    const bar=document.createElement("div");
+    bar.className="cd-picker";
+    bar.innerHTML=serverOnly?'<strong>Request to join a department</strong>':'<strong>Department requests</strong>';
+    panel.append(bar);
+    const button=(container,label,fn)=>{
+      const b=document.createElement("button");
+      b.type="button";b.textContent=label;b.onclick=fn;container.append(b);
+      return b;
+    };
+    button(bar,"Refresh",()=>{if(!busy)load("department");});
+    async function send(action,details){
+      if(busy)return;
+      busy=true;
+      try{
+        const result=await api("POST",{kind:"departmentAccess",action,...details});
+        applyRequests(result.requests);
+        if(kind==="department")select(kind);
+      }catch(error){setStatus(error.message);}
+      finally{busy=false;}
+    }
+    if(requestError){panel.append(document.createTextNode(requestError));return;}
+    if(serverOnly){
+      const form=document.createElement("form");
+      form.className="cd-picker";
+      form.innerHTML='<input aria-label="Department code" placeholder="Department code" maxlength="80" required><button class="cd-primary">Request access</button>';
+      form.onsubmit=e=>{e.preventDefault();send("request",{code:form.elements[0].value.trim()});};
+      panel.append(form);
+    }
+    for(const row of requests){
+      if(!canRequest && row.approved)continue;
+      const line=document.createElement("div");
+      line.className="cd-picker";
+      const text=document.createElement("p");
+      text.textContent=(canRequest?row.applicant+" ("+row.member+") · ":"")+row.name+(row.approved?" · Approved":" · Pending");
+      line.append(text);
+      for(const action of canRequest?(row.approved?["revoke"]:["approve","decline"]):["cancel"]){
+        const label=action[0].toUpperCase()+action.slice(1);
+        button(line,label,()=>{if(confirm(label+" access request for "+row.name+" ("+row.applicant+")?"))send(action,{id:row.id});});
+      }
+      panel.append(line);
+    }
+    if(canRequest && !requests.length)panel.append("No department requests yet. Share a department code to invite members.");
+  }
+  function applyRequests(rows){
+    requests=rows;
+    if(serverOnly)data.departments=rows.filter(r=>r.approved).map(r=>({
+      id:r.department,name:r.name,service:r.service,onDuty:r.onDuty,serverId:null
+    }));
+  }
   function list() {
     if(!data) return;
     const servers=kind==="server";
@@ -108,8 +163,8 @@ export function openDirectory(access, api, openGuild) {
       row.name.toLowerCase().includes(term));
     if(sort.value==="az") rows.sort((a,b)=>a.name.localeCompare(b.name));
     grid.replaceChildren();
-    find(".cd-tools").hidden=!!access.noAccess;
-    if(access.noAccess){
+    find(".cd-tools").hidden=!!access.noAccess && (servers || !data.departments.length);
+    if(access.noAccess && servers){
       setStatus("");
       const empty=document.createElement("div");
       empty.className="cd-empty";
@@ -154,7 +209,7 @@ export function openDirectory(access, api, openGuild) {
       empty.className="cd-empty";
       const needServer=servers && !data.servers.length;
       const title=!manage && needServer?"No server workspace yet":term?"No matches":needServer?"Create your first server":"No departments here yet";
-      const hint=!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
+      const hint=serverOnly && !servers && !term?"Ask a manager for the department code and select its Discord server above.":!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
         "Start with a Cindro workspace, then add departments. You can link Discord later.":
         "Create a department now and request a parent server later.";
       empty.innerHTML=kind==="request" && !term?
@@ -220,6 +275,10 @@ export function openDirectory(access, api, openGuild) {
         if(row.onDuty)label.classList.add("cd-live");
         card.querySelector("h3").before(label);
         if(!row.linked) action("Open dashboard",e=>showDuty(row,e.currentTarget),"arrow");
+        if(canRequest && !row.linked)action("Copy department code",async()=>{
+          try{await navigator.clipboard.writeText(row.id);setStatus("Department code copied for "+row.name+".");}
+          catch{setStatus("Department code for "+row.name+" · "+row.id);}
+        },"departments");
         if(parent && !row.linked) card.querySelector("p").textContent+=" · "+
           ({pending:"Requested",approved:"Parent",declined:"Declined"})[parent.state]+" · "+parent.parent;
         if(row.linked) card.querySelector("p").textContent+=" · Reports stay in the home server.";
@@ -252,6 +311,8 @@ export function openDirectory(access, api, openGuild) {
     parentFilter.hidden=kind!=="department" || needsServer;
     parentFilter.innerHTML=option("","All servers")+data.servers.map(s=>option(s.id,s.name)).join("");
     parentFilter.value=filter;
+    if(serverOnly)parentFilter.hidden=true;
+    showRequests();
     list();
   }
   for(const tab of tabs) tab.onclick=()=>{if(!busy) ["request","member"].includes(tab.dataset.tab)?load(tab.dataset.tab):select(tab.dataset.tab);};
@@ -348,7 +409,7 @@ export function openDirectory(access, api, openGuild) {
     dialog.scrollTop=0;
     const goBack=find(".cd-return"), clock=find(".cd-clock"), toggle=find(".cd-shift-toggle");
     const error=find("[role=alert]"), feedback=find(".cd-feedback"), history=find("ol"), older=find(".cd-older");
-    const form=find("form"), {player,notes,type}=form.elements;
+    const form=find(".cd-editor form"), {player,notes,type}=form.elements;
     const mapButton=find(".cd-map-toggle"), mapPanel=find("#cd-map"), columns=find(".cd-columns");
     let shift=null, cursor;
     radio=openDispatch(find("#cd-dispatch"),find(".cd-radio-toggle"),api,dept,access);
@@ -511,7 +572,7 @@ export function openDirectory(access, api, openGuild) {
         <button class="cd-primary">${item?"Save changes":"Create "+type}</button>
       </div>
     </form>`;
-    const form=find("form"), fields=form.elements;
+    const form=find(".cd-editor form"), fields=form.elements;
     const name=fields.namedItem("name");
     name.value=item?.name||"";
     if(server) fields.guild.value=item?(item.guildId||""):(canLink?access.guildId:"");
@@ -566,6 +627,11 @@ export function openDirectory(access, api, openGuild) {
     grid.replaceChildren();
     try {
       data=serverOnly?{servers:[{guildId:access.guildId,name:access.guildName,id:access.guildId}],departments:[]}:await api("GET");
+      requestError="";
+      if(!access.localDemo && (serverOnly || canRequest)){
+        try{applyRequests((await api("POST",{kind:"departmentAccess",action:"list"})).requests);}
+        catch(error){requestError=error.message;}
+      }
       if(canRequest && access.join){try{data.members=(await access.join()).members;}catch(error){if(view==="member")throw error;}}
       if(!dialog.open)return;
       select(view);

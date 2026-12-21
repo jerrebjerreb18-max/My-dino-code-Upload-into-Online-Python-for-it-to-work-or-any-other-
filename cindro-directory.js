@@ -285,7 +285,7 @@ export function openDirectory(access, api, openGuild) {
         if(row.onDuty)label.classList.add("cd-live");
         card.querySelector("h3").before(label);
         if(kind==="department" && !draft && !row.linked) action("Open dashboard",e=>showDuty(row,e.currentTarget),"arrow");
-        if(canRequest && kind==="department" && !draft && !row.linked)action("Copy department code",async()=>{
+        if((canRequest || row.mine) && kind==="department" && !draft && !row.linked)action("Copy department code",async()=>{
           try{await navigator.clipboard.writeText(row.id);setStatus("Department code copied for "+row.name+".");}
           catch{setStatus("Department code for "+row.name+" · "+row.id);}
         },"departments");

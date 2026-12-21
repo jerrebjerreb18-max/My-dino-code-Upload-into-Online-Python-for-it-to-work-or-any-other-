@@ -1003,7 +1003,7 @@
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const {openDirectory} = await import("./cindro-directory.js?v=picker-1");
+        const {openDirectory} = await import("./cindro-directory.js?v=dept-1");
         if (button !== directoryButton || access !== currentAccess) return;
         button.disabled = false;
         openDirectory({...access,entry,signOut,dispatchOrigin:apiBase()},

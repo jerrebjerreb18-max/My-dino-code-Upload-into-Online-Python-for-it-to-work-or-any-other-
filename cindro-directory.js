@@ -177,7 +177,7 @@ export function openDirectory(access, api, openGuild) {
         label.textContent=(services[row.service]?.name||"Department")+" · "+(row.linked?"Linked":row.onDuty?"On duty":"Off duty");
         if(row.onDuty)label.classList.add("cd-live");
         card.querySelector("h3").before(label);
-        if(!row.linked) action("Duty & logs",e=>showDuty(row,e.currentTarget),"arrow");
+        if(!row.linked) action("Open dashboard",e=>showDuty(row,e.currentTarget),"arrow");
         if(parent && !row.linked) card.querySelector("p").textContent+=" · "+
           ({pending:"Requested",approved:"Parent",declined:"Declined"})[parent.state]+" · "+parent.parent;
         if(row.linked) card.querySelector("p").textContent+=" · Reports stay in the home server.";
@@ -258,19 +258,31 @@ export function openDirectory(access, api, openGuild) {
     find(".cd-body").hidden=true;
     editor.hidden=false;
     editor.classList.add("cd-duty");
-    find("#cd-title").textContent="Duty & logs";
+    dialog.classList.add("cd-dept-page");
+    find("#cd-title").textContent=dept.name;
+    find(".cd-label").textContent="Cindro / Department dashboard";
     editor.innerHTML=`
-      <div class="cd-duty-nav">
+      <nav class="cd-duty-nav" aria-label="Department dashboard">
         <button class="cd-return">← Departments</button>
+        <button data-view="overview">${icon("departments")} Overview</button>
+        <button data-view="report">${icon("edit")} New report</button>
+        <button data-view="history">${icon("servers")} Activity log</button>
         <button class="cd-radio-toggle" aria-expanded="false" aria-controls="cd-dispatch">${icon("radio")} Dispatch</button>
         <button class="cd-map-toggle" aria-pressed="false" aria-controls="cd-map">${icon("map")} Partner map</button>
-      </div>
+      </nav>
+      <div class="cd-main">
       <div class="cd-shift">
-        <div><h3>${esc(dept.name)}</h3><p>${esc(serverName(dept.serverId))} · ${esc(services[dept.service].name)}</p></div>
+        <div><h3>${esc(services[dept.service].name)}</h3><p>${esc(serverName(dept.serverId))}</p></div>
         <div class="cd-clock" role="status">Loading…</div>
         <button class="cd-shift-toggle" disabled>Go on duty</button>
       </div>
       <div role="alert"></div>
+      <p class="cd-feedback" role="status"></p>
+      <section class="cd-summary">
+        <h3>Current shift</h3>
+        <p class="cd-since"></p>
+        <div class="cd-quick"></div>
+      </section>
       <section id="cd-dispatch" aria-label="Department radio" hidden></section>
       <div id="cd-map" hidden></div>
       <div class="cd-columns">
@@ -287,11 +299,10 @@ export function openDirectory(access, api, openGuild) {
         </section>
         <section>
           <h3>My activity log</h3>
-          <p class="cd-feedback" role="status"></p>
           <ol></ol>
           <button class="cd-older" hidden>Load earlier activity</button>
         </section>
-      </div>`;
+      </div></div>`;
     dialog.scrollTop=0;
     const goBack=find(".cd-return"), clock=find(".cd-clock"), toggle=find(".cd-shift-toggle");
     const error=find("[role=alert]"), feedback=find(".cd-feedback"), history=find("ol"), older=find(".cd-older");
@@ -299,20 +310,28 @@ export function openDirectory(access, api, openGuild) {
     const mapButton=find(".cd-map-toggle"), mapPanel=find("#cd-map"), columns=find(".cd-columns");
     let shift=null, cursor;
     radio=openDispatch(find("#cd-dispatch"),find(".cd-radio-toggle"),api,dept,access);
-    mapButton.onclick=()=>{
-      const open=mapPanel.hidden;
-      columns.hidden=open;
-      mapPanel.hidden=!open;
-      mapButton.setAttribute("aria-pressed",String(open));
-      mapButton.innerHTML=open?icon("edit")+" Reports & log":icon("map")+" Partner map";
-      if(open){
+    const views=[...editor.querySelectorAll("[data-view]")];
+    function navigate(view){
+      for(const button of views)button.setAttribute("aria-pressed",String(button.dataset.view===view));
+      find(".cd-summary").hidden=view!=="overview";
+      columns.hidden=view==="map";
+      columns.firstElementChild.hidden=view!=="report";
+      columns.lastElementChild.hidden=view==="report";
+      columns.lastElementChild.querySelector("h3").textContent=view==="overview"?"Recent activity":"My activity log";
+      mapPanel.hidden=view!=="map";
+      mapButton.setAttribute("aria-pressed",String(view==="map"));
+      if(view==="map" && !map){
         map=openPartnerMap(mapPanel,api,dept,access.localDemo===true);
         map.sync(shift);
-      }else{
+      }else if(view!=="map" && map){
         map.close();
         map=null;
       }
-    };
+      dialog.scrollTop=0;
+    }
+    for(const button of views)button.onclick=()=>navigate(button.dataset.view);
+    mapButton.onclick=()=>navigate("map");
+    navigate("overview");
     const elapsed=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,"0")).join(":");
     const stamp=ms=>new Date(ms).toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
     function tick(){
@@ -359,12 +378,19 @@ export function openDirectory(access, api, openGuild) {
         dept.service=result.service;
         if(!type.options.length){
           type.innerHTML=services[dept.service].types.map(t=>option(t,t)).join("");
+          for(const name of services[dept.service].types){
+            const quick=document.createElement("button");
+            quick.textContent="+ "+name;
+            quick.onclick=()=>{navigate("report");type.value=name;fields();form.querySelector("input:required")?.focus();};
+            find(".cd-quick").append(quick);
+          }
           fields();
         }
         if(action==="report"){
           form.reset();
           fields();
           feedback.textContent="Report saved.";
+          navigate("history");
         }
         if(action==="end")feedback.textContent="Shift ended.";
         drawLog(result,!!extra.before);
@@ -374,6 +400,8 @@ export function openDirectory(access, api, openGuild) {
         goBack.disabled=older.disabled=mapButton.disabled=false;
         toggle.disabled=!type.options.length;
         toggle.textContent=shift?"End duty":"Go on duty";
+        find(".cd-since").textContent=shift?"On duty since "+stamp(shift.started):"Go on duty to file a report or use dispatch and the partner map.";
+        for(const button of editor.querySelectorAll(".cd-quick button"))button.disabled=!shift;
         toggle.classList.toggle("cd-primary",!shift);
         for(const el of form.elements)el.disabled=!shift;
         form.querySelector("button").textContent=shift?"Save report":"Go on duty to log reports";
@@ -405,6 +433,8 @@ export function openDirectory(access, api, openGuild) {
     radio?.close();
     radio=null;
     if(editor.classList.contains("cd-duty")){
+      dialog.classList.remove("cd-dept-page");
+      find(".cd-label").textContent="Server workspace";
       editor.classList.remove("cd-duty");
       find("#cd-title").textContent=title;
       list();

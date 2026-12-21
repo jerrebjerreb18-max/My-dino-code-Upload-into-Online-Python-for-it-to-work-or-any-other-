@@ -19,6 +19,6 @@ const page=template
  .replace("ER:LC overview","Server overview")
  .replace("Cindro · ER:LC","Workspace")
  .replace('id="userAvatar">PM','id="userAvatar">C')
- .replace('<section id="siteEntryGate"', '<link rel="stylesheet" href="cindro-dashboard.css?v=6">\n<section id="siteEntryGate"')
+ .replace('<section id="siteEntryGate"', '<link rel="stylesheet" href="cindro-dashboard.css?v=7">\n<section id="siteEntryGate"')
 if(!page.includes('cindro-dashboard.css') || page.includes('class="pm-site-header"'))throw Error("Cindro page missing branding")
 writeFileSync("cindro-dashboard.html",page)

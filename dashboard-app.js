@@ -992,21 +992,22 @@
   function setDirectory(access,entry=false) {
     directoryButton?.remove();
     directoryButton = null;
-    document.getElementById("cd-directory")?.close();
-    if (!cindro || !access || (!access.directoryEnabled && !panelOnly())) return;
+    const previousDialog=document.getElementById("cd-directory");previousDialog?.close();previousDialog?.remove();
+    if (!cindro || !access) return;
     const button = document.createElement("button");
     directoryButton = button;
     button.className = "cd-launch";
     button.type = "button";
-    button.textContent = "My servers";
+    button.textContent = "My dashboards";
     button.setAttribute("aria-haspopup","dialog");
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const {openDirectory} = await import("./cindro-directory.js?v=remote-1");
+        const {openDirectory} = await import("./cindro-directory.js?v=join-1");
         if (button !== directoryButton || access !== currentAccess) return;
         button.disabled = false;
-        openDirectory({...access,entry,signOut,dispatchOrigin:apiBase()},
+        openDirectory({...access,entry,signOut,noAccess:!access.canView&&!panelOnly(),refreshAccess:()=>loadDashboardAccess(activeGuildId),
+          join:data=>request("/api/erlc/join",sessionToken,data?"POST":"GET",data),dispatchOrigin:apiBase()},
           (method, body) => method==="GET" ? request("/api/erlc/directory",sessionToken,"POST",{kind:"workspace"}) :
             request("/api/erlc/directory", sessionToken, method, body),
           id => {
@@ -1066,7 +1067,7 @@
       sessionStorage.setItem(selectionKey,String(access.guildId));
       activeGuildId=String(currentAccess.guildId || guildId || "");
       displayWorkspaces(currentAccess);
-      if(!currentAccess.canView && !panelOnly()){displayGate(currentAccess);$("#discordSignIn").hidden=true;return;}
+      if(!cindro && !currentAccess.canView && !panelOnly()){displayGate(currentAccess);$("#discordSignIn").hidden=true;return;}
       $("#siteEntryGate").hidden=true;$("#accessGate").hidden=true;$("#dashboardApp").hidden=false;
       const accountLink=$(".pm-login");
       if (accountLink) {
@@ -1210,7 +1211,7 @@
       markSaved(false);
     }
     if (!returned) sessionToken=/(?:^|;\s*)pm_signed_in=1(?:;|$)/.test(document.cookie) ? cookieSession : sessionStorage.getItem("pm_discord_session")||"";
-    if(sessionToken&&!loginFlow){showEntryGate();return;}
+    if(sessionToken&&!loginFlow&&!cindro){showEntryGate();return;}
     await loadDashboardAccess(activeGuildId,remember);
   }
   $("#entryContinueButton").addEventListener("click",async()=>{
@@ -1290,6 +1291,6 @@
     }catch(error){if(targetGuild!==activeGuildId)return;status.textContent=error.message||"Could not connect. Check the key and try again.";status.className="api-connect-status error";}
     finally{if(targetGuild===activeGuildId)input.value="";button.disabled=false;button.textContent=currentAccess?.erlcConfigured?"Replace & test":"Connect & test";}
   });
-  window.addEventListener("pageshow", event => { if (event.persisted) showEntryGate(); });
+  window.addEventListener("pageshow", event => { if (event.persisted) cindro ? loadDashboardAccess() : showEntryGate(); });
   initializeAccess();
 })();

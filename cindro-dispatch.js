@@ -1,5 +1,3 @@
-// Kenney, Interface Sounds (CC0), toggle_002, filtered and pitched for radio key-up.
-// https://kenney.nl/assets/interface-sounds
 const radioPrefs = "cindro.dispatch.v1";
 const radioKeys = ["Space",..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"];
 const radioCode = key => key === "Space" ? key : (/\d/.test(key) ? "Digit" : "Key") + key;
@@ -147,7 +145,7 @@ export function openDispatch(panel, button, api, dept, access) {
     status(receiving?"Receiving":"Listening · Mic muted",receiving?"rx":"listen");
   }
   function release(){
-    const down=held;
+    const down=held, sounded=live;
     held="";
     clearTimeout(limit);
     live=false;
@@ -156,7 +154,7 @@ export function openDispatch(panel, button, api, dept, access) {
     ptt.setAttribute("aria-pressed","false");
     ptt.querySelector("span").textContent="Hold to talk";
     if(joined) ready();
-    if(down) transport?.send("release");
+    if(down) transport?.send("release"); if(sounded && joined)play();
   }
   function disconnect(message){
     revision++;
@@ -271,7 +269,7 @@ export function openDispatch(panel, button, api, dept, access) {
       track.onended=()=>{if(version===revision)disconnect("Microphone disconnected. Reconnect to continue.");};
       const moduleUrl=demo?"data:text/javascript;charset=utf-8,"+encodeURIComponent(access.captureSource):"./cindro-capture.js";
       const sample=demo?Uint8Array.from(atob(access.beepData),c=>c.charCodeAt(0)).buffer:
-        await fetch("assets/dispatch-beep.wav").then(r=>r.arrayBuffer());
+        await fetch("assets/cindro-radio.wav").then(r=>r.arrayBuffer());
       if(version!==revision)return;
       const [decoded,list]=await Promise.all([audio.decodeAudioData(sample),media.enumerateDevices(),audio.audioWorklet.addModule(moduleUrl)]);
       if(version!==revision)return;

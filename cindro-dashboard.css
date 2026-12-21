@@ -364,3 +364,4 @@ body:has(#cd-directory[open]){overflow:hidden}
  #cd-directory.cd-dept-page .cd-duty-nav button{font-size:13px;padding:8px;gap:5px}
  #cd-directory .cd-main{padding:10px 14px}
 }
+#cd-directory .cd-body:has(.cd-tools[hidden]) .cd-empty{padding-block:clamp(50px,14vh,165px);border:0} #cd-directory .cd-empty button{margin-top:20px} #cd-directory .cd-tools[hidden]{display:none!important}

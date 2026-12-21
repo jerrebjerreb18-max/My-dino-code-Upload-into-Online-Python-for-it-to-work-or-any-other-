@@ -1,4 +1,4 @@
-import {openDispatch} from "./cindro-dispatch.js";
+import {openDispatch} from "./cindro-dispatch.js?v=chirp";
 import {services,suggestService,checkReport,needsPlayer} from "./cindro-duty.js";
 import {openPartnerMap} from "./cindro-map.js?v=remote-1";
 
@@ -21,9 +21,9 @@ const option = (id,name) => '<option value="'+esc(id)+'">'+esc(name)+'</option>'
 export function openDirectory(access, api, openGuild) {
   if (document.getElementById("cd-directory")) return;
   const serverOnly=!access.directoryEnabled || access.robloxLinked===false;
-  const manage = !serverOnly && (access.localDemo || access.canManageSettings);
+  const manage = access.localDemo || access.canManageSettings;
   const canRequest = manage && !access.localDemo;
-  const title=access.entry?"Choose a workspace":"My servers";
+  const title="My dashboards";
   const dialog = document.createElement("dialog");
   dialog.id = "cd-directory";
   dialog.setAttribute("aria-labelledby","cd-title");
@@ -34,14 +34,15 @@ export function openDirectory(access, api, openGuild) {
   const guildFor = id => id && access.guilds.find(g=>g.id===id);
   dialog.innerHTML = `
     <div class="cd-head">
-      <div><div class="cd-label">${icon("lock")} ${access.localDemo?"Private preview":"Server workspace"}</div><h2 id="cd-title">My servers</h2></div>
-      <button type="button" class="cd-square" aria-label="Close My servers" autofocus>${icon("close")}</button>
+      <div><div class="cd-label">${icon("lock")} ${access.localDemo?"Private preview":"Cindro · ER:LC"}</div><h2 id="cd-title">My dashboards</h2></div>
+      <button type="button" class="cd-square" aria-label="Close My dashboards" autofocus>${icon("close")}</button>
     </div>
     <div class="cd-body">
       <div class="cd-tabs">
-        <button data-tab="server">${icon("servers")} Servers <span></span></button>
+        <button data-tab="server">${icon("servers")} Moderator dashboards <span></span></button>
         <button data-tab="department">${icon("departments")} Departments <span></span></button>
         ${canRequest?'<button data-tab="request">Requests <span></span></button>':""}
+        ${canRequest?'<button data-tab="member">Access requests <span></span></button>':""}
         <button class="cd-primary" id="cd-new"></button>
       </div>
       <div class="cd-tools">
@@ -76,7 +77,7 @@ export function openDirectory(access, api, openGuild) {
   const intro=document.createElement("div");
   intro.className="cd-picker";
   const hint=document.createElement("p");
-  hint.textContent=serverOnly?"Open your Discord server to continue.":"Open your server dashboard or choose Departments for duty, reports and dispatch.";
+  hint.textContent=access.noAccess?"":serverOnly?"Choose your Discord server.":"Choose a moderator dashboard or department.";
   intro.append(hint,switcher);
   find(".cd-body").prepend(intro);
   dialog.oncancel=e=>{
@@ -88,8 +89,9 @@ export function openDirectory(access, api, openGuild) {
   dialog.showModal();
 
   function rowsFor(tab) {
+    if(tab==="member")return data.members||[];
     const links=data.links||[];
-    if(tab==="server") return data.servers.filter(s=>s.guildId===access.guildId);
+    if(tab==="server") return access.noAccess?[]:data.servers.filter(s=>s.guildId===access.guildId);
     if(tab==="request") return links.filter(l=>l.state!=="approved");
     const linked=links.filter(l=>l.incoming && l.state==="approved" && !l.outgoing)
       .map(l=>({...l,linked:true}));
@@ -106,6 +108,46 @@ export function openDirectory(access, api, openGuild) {
       row.name.toLowerCase().includes(term));
     if(sort.value==="az") rows.sort((a,b)=>a.name.localeCompare(b.name));
     grid.replaceChildren();
+    find(".cd-tools").hidden=!!access.noAccess;
+    if(access.noAccess){
+      setStatus("");
+      const empty=document.createElement("div");
+      empty.className="cd-empty";
+      empty.innerHTML=icon("departments")+"<h3></h3><p></p><button class='cd-primary'></button>";
+      empty.querySelector("h3").textContent=access.joinPending?"Request sent":"Request to join a server";
+      empty.querySelector("p").textContent=access.joinPending?"Waiting for a manager of "+access.guildName+" to review your request.":"Ask for dashboard access to "+access.guildName+".";
+      const send=empty.querySelector("button");
+      send.textContent=access.joinPending?"Check status":"Request access";
+      send.onclick=async()=>{
+        send.disabled=true;
+        try{if(access.joinPending){access.refreshAccess();return;} await access.join({action:"request"});access.joinPending=true;list();}
+        catch(error){setStatus(error.message);send.disabled=false;}
+      };
+      grid.append(empty);
+      return;
+    }
+    if(kind==="member"){
+      setStatus("Approval allows monitoring and department access. Moderation commands still require staff permissions.");
+      if(!rows.length)grid.innerHTML='<div class="cd-empty">No access requests found.</div>';
+      for(const row of rows){
+        const card=document.createElement("article");
+        card.innerHTML='<h3>'+esc(row.name)+'</h3><p>'+esc(row.member)+' · '+(row.approved?'Approved':'Pending')+'</p><div class="cd-actions"></div>';
+        for(const action of row.approved?["revoke"]:["approve","decline"]){
+          const button=document.createElement("button");
+          button.textContent=action[0].toUpperCase()+action.slice(1);
+          button.onclick=async()=>{
+            if(busy||!confirm(button.textContent+" dashboard access for "+row.name+"?"))return;
+            busy=true;
+            try{data.members=(await access.join({id:row.id,action})).members;select("member");}
+            catch(error){setStatus(error.message);}
+            finally{busy=false;}
+          };
+          card.lastChild.append(button);
+        }
+        grid.append(card);
+      }
+      return;
+    }
     setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. A link lists the department under the parent. Staff access and reports stay separate.":"");
     if(!rows.length) {
       const empty=document.createElement("div");
@@ -153,7 +195,7 @@ export function openDirectory(access, api, openGuild) {
       if(servers) {
         action("Open dashboard",()=>{close();openGuild(row.guildId);},"arrow");
         if(!serverOnly)action(count+(count===1?" department":" departments"),()=>select("department",row.id),"arrow");
-        if(canRequest) action("Copy server code",async()=>{
+        if(canRequest && !serverOnly) action("Copy server code",async()=>{
           try {
             await navigator.clipboard.writeText(row.id);
             setStatus("Code copied for "+row.name+". Send it privately to the department manager.");
@@ -196,23 +238,23 @@ export function openDirectory(access, api, openGuild) {
     filter=serverId;
     search.value="";
     const needsServer=!data.servers.length;
-    add.hidden=!manage || kind==="server";
+    add.hidden=!manage || kind==="server" || serverOnly;
     add.innerHTML=icon("add")+(kind==="server"?"New server":"New department");
     add.onclick=()=>edit(kind,null,filter);
-    if(kind==="request"){
+    if(kind==="request" || kind==="member"){
       add.textContent="Refresh requests";
-      add.onclick=()=>load("request");
+      add.onclick=()=>load(kind);
     }
     for(const tab of tabs) {
       tab.setAttribute("aria-pressed",String(tab.dataset.tab===kind));
-      tab.querySelector("span").textContent=rowsFor(tab.dataset.tab).length;
+      tab.querySelector("span").textContent=tab.dataset.tab==="member"?(data.members||[]).filter(r=>!r.approved).length:rowsFor(tab.dataset.tab).length;
     }
     parentFilter.hidden=kind!=="department" || needsServer;
     parentFilter.innerHTML=option("","All servers")+data.servers.map(s=>option(s.id,s.name)).join("");
     parentFilter.value=filter;
     list();
   }
-  for(const tab of tabs) tab.onclick=()=>{if(!busy) tab.dataset.tab==="request"?load("request"):select(tab.dataset.tab);};
+  for(const tab of tabs) tab.onclick=()=>{if(!busy) ["request","member"].includes(tab.dataset.tab)?load(tab.dataset.tab):select(tab.dataset.tab);};
   search.oninput=list;
   sort.onchange=list;
   parentFilter.onchange=()=>{filter=parentFilter.value;list();};
@@ -242,7 +284,7 @@ export function openDirectory(access, api, openGuild) {
     editor.hidden=false;
     editor.innerHTML=`<form>
       <h3>Request a parent server</h3>
-      <p>Ask a manager of the parent server to open My servers → Servers → Copy server code.</p>
+      <p>Ask a manager of the parent server to open My dashboards → Moderator dashboards → Copy server code.</p>
       <label>Server code<input name="code" required maxlength="40" autocomplete="off" placeholder="Paste server code"></label>
       <p>Their managers will see <strong>${esc(item.name)}</strong>, its type, your workspace name and Discord server ID. Approval lists the department on their server. Your team, duty logs and permissions stay here.</p>
       <div role="alert"></div>
@@ -434,7 +476,7 @@ export function openDirectory(access, api, openGuild) {
     radio=null;
     if(editor.classList.contains("cd-duty")){
       dialog.classList.remove("cd-dept-page");
-      find(".cd-label").textContent="Server workspace";
+      find(".cd-label").textContent="Cindro · ER:LC";
       editor.classList.remove("cd-duty");
       find("#cd-title").textContent=title;
       list();
@@ -524,6 +566,7 @@ export function openDirectory(access, api, openGuild) {
     grid.replaceChildren();
     try {
       data=serverOnly?{servers:[{guildId:access.guildId,name:access.guildName,id:access.guildId}],departments:[]}:await api("GET");
+      if(canRequest && access.join){try{data.members=(await access.join()).members;}catch(error){if(view==="member")throw error;}}
       if(!dialog.open)return;
       select(view);
       for(const el of [...tabs,add,search,sort])el.disabled=false;

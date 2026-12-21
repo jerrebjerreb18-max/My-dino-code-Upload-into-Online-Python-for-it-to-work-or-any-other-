@@ -41,7 +41,7 @@
 @media(max-width:980px){.se-grid{grid-template-columns:minmax(0,1fr)}.se-grid aside{position:static}}
 </style>
   <link rel="stylesheet" href="site-navigation.css?v=wiki">
-  <script src="dashboard-route.js"></script>
+  <script src="dashboard-route.js?v=logs"></script>
   <script src="policy-gate.js?v=wiki"></script>
 <link rel="stylesheet" href="moderation.css?v=pm4">
 </head>
@@ -231,10 +231,11 @@
     </div>
     <div class="workspace-picker field"><label for="workspaceGuild">Discord server</label><select id="workspaceGuild" data-workspace-picker></select><small id="sideServerState">Checking ER:LC…</small></div>
     <nav aria-label="Dashboard navigation">
-      <p class="nav-label" data-dashboard-nav="erlc">Cindro · ER:LC <span style="color:var(--mint);letter-spacing:normal;text-transform:none;white-space:nowrap">v0.5.1 Beta</span></p><div class="nav-group" data-dashboard-nav="erlc">
+      <p class="nav-label" data-dashboard-nav="erlc">Cindro · ER:LC <span style="color:var(--mint);letter-spacing:normal;text-transform:none;white-space:nowrap">v0.6.0 Beta</span></p><div class="nav-group" data-dashboard-nav="erlc">
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>Overview</button>
         <button class="nav-item" data-page="server"><span class="nav-icon">⌁</span>Live server<span class="badge" id="navPlayers">—</span></button>
         <button class="nav-item" data-page="moderation"><span class="nav-icon">◈</span>Moderation</button>
+        <button class="nav-item" data-page="logs" hidden><span class="nav-icon">☷</span>Logs</button>
         <button class="nav-item" data-page="staff-roles" hidden><span class="nav-icon">♙</span>Staff roles</button>
         <button class="nav-item" data-page="bans"><span class="nav-icon">▤</span>Ban records</button>
         <button class="nav-item" data-page="sessions" id="sessionNav" hidden><span class="nav-icon">◷</span>Sessions</button>
@@ -267,6 +268,7 @@
         </div>
       </section>
       <section class="page" id="page-server" data-title="Live server"><div class="page-head"><div><p class="eyebrow">LIVE / ER:LC</p><h1>Live server</h1><p class="sub">Refresh the server connection and current player roster.</p></div><button class="btn primary" data-action="connect">↻ Refresh server</button></div><div class="grid stats compact-stats"><article class="card stat"><div class="stat-label">Server status</div><div class="stat-value status-value" id="serverPageStatus">—</div><div class="stat-hint" id="serverPageName">Private server</div></article><article class="card stat"><div class="stat-label">Players online</div><div class="stat-value" id="serverPagePlayers">—</div><div class="stat-hint">Active roster</div></article><article class="card stat"><div class="stat-label">Max players</div><div class="stat-value" id="serverPageCapacity">—</div><div class="stat-hint">Server capacity</div></article><article class="card stat"><div class="stat-label">Last synced</div><div class="stat-value small-value" id="serverPageUpdated">—</div><div class="stat-hint">Refresh at any time</div></article></div><article class="card"><div class="card-title"><h3>Current roster</h3><span id="rosterCount">0 players</span></div><div class="table-wrap" id="playersTable"><div class="empty"><strong>Roster is not loaded</strong>Use refresh to fetch the live player list.</div></div></article></section>
+      <section class="page" id="page-logs" data-title="Logs" aria-label="Server logs"></section>
       <section class="page" id="page-moderation" data-title="Moderation">
         <details class="card form-card" id="teleports" hidden style="margin-bottom:16px"></details>
         <div class="mp" id="moderatorPanel"></div>
@@ -415,5 +417,5 @@
 <script src="dashboard-config.js"></script>
 <script src="moderation.js?v=pm5" defer></script>
 <script src="dashboard-panels.js?v=panels-1" defer></script>
-<script src="dashboard-app.js?v=access-3" defer></script>
+<script src="dashboard-app.js?v=activity-1" defer></script>
 </body></html>

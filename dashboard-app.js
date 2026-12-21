@@ -29,12 +29,30 @@
   let activeGuildId = "";
   const sections = {
     bot: new Set(["bot", "roles", "shifts", "staff-access"]),
-    erlc: new Set(["overview", "server", "moderation", "staff-roles", "bans", "commands", "sessions", "connection"]),
+    erlc: new Set(["overview", "server", "moderation", "logs", "staff-roles", "bans", "commands", "sessions", "connection"]),
   };
   const cindro = location.pathname === "/cindro-dashboard.html";
   if(window.redirectingToCindro)return;
   let dashboardMode = cindro ? "erlc" : "bot";
   let workspaceRequests = new AbortController();
+  let logView;
+  function closeLogs() {
+    logView?.abort();
+    logView=undefined;
+    $("#page-logs").replaceChildren();
+  }
+  async function openLogs() {
+    closeLogs();
+    logView=new AbortController();
+    const {signal}=logView, root=$("#page-logs");
+    root.textContent="Loading logs…";
+    try {
+      const {showLogs}=await import("./cindro-logs.js");
+      if (!signal.aborted) showLogs(root,signal,()=>request("/api/erlc/logs",sessionToken));
+    } catch {
+      if (!signal.aborted) root.textContent="Could not open Logs. Refresh to try again.";
+    }
+  }
   let turnstilePromise = null;
   const captchaTokens = { login: "", join: "", entry: "" };
   const captchaWidgets = { login: null, join: null, entry: null };
@@ -332,6 +350,7 @@
     }
   }
   function showRobloxGate(){
+    closeLogs();
     const guild=activeGuildId, card=$("#page-roblox-link");
     showTeleports("roblox-link");
     panel.clear();
@@ -414,8 +433,8 @@
     if(name==="sessions"&&!currentAccess?.canConfigureSessions) name="overview";
     if(currentAccess&&name==="connection"&&!currentAccess.canManageSettings){name="overview";toast("Manage Server is required to connect the ER:LC API.","error");}
     if(currentAccess&&name==="roles"&&!currentAccess.canManageSettings){name="bot";toast("Manage Server is required to change this server’s settings.","error");}
-    if (panelOnly()) name = "moderation";
-    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles"].includes(name)) {
+    if (panelOnly() && name!=="logs") name = "moderation";
+    else if (dashboardMode === "erlc" && currentAccess && !currentAccess.erlcConfigured && !["moderation","staff-roles","logs"].includes(name)) {
       name = currentAccess.canManageSettings ? "connection" : "overview";
     }
     if(name==="connection")showAuthorization($("#erlcAuthSlot"),activeGuildId);
@@ -426,6 +445,7 @@
     $("#sidebar").classList.remove("open");
     showTeleports(name);
     panel.show(name);
+    if(name==="logs" && cindro) openLogs(); else closeLogs();
     if(name==="server") loadServer(); if(name==="bans") loadBans(); if(name==="staff-access") loadOwnerRequests();
     if(name==="sessions") editSession();
     if(name==="roles") loadSettings();
@@ -462,6 +482,7 @@
     $$("nav [data-page='server'], nav [data-page='moderation'], nav [data-page='bans'], nav [data-page='commands']")
       .forEach(node => node.hidden = !connected || (["moderation", "bans"].includes(node.dataset.page) && !currentAccess.canModerate));
     $("nav [data-page='moderation']").hidden = !panelAllowed();
+    $("nav [data-page='logs']").hidden = !cindro || !currentAccess.robloxLinked;
     $("nav [data-page='staff-roles']").hidden = !currentAccess.canManageSettings;
     if (panelOnly()) $("nav [data-page='overview']").hidden=true;
     $("#panelLive").hidden = !connected || !currentAccess.canModerate;
@@ -917,7 +938,7 @@
   }));
   $("#menuButton").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
   async function refresh(){const connected=await loadHealth();if(connected){const jobs=[loadServer()];if(currentAccess&&currentAccess.canModerate)jobs.push(loadBans());await Promise.all(jobs);toast("Server data refreshed.","success");}else toast("ER:LC API unavailable. No command was sent.","error");}
-  $("#refreshButton").addEventListener("click",()=>dashboardMode === "bot" ? loadDashboardAccess() : refresh());
+  $("#refreshButton").addEventListener("click",()=>dashboardMode === "bot" ? loadDashboardAccess() : logView ? $("#page-logs [data-reload]")?.click() : refresh());
   $$("[data-action='connect']").forEach(node=>node.addEventListener("click",async()=>{node.disabled=true;try{if(await loadHealth()){toast("ER:LC API connection is active.","success");await loadServer();}else toast("Could not connect. Check the private-server key.","error");}finally{node.disabled=false;}}));
   $$("[data-action='load-bans']").forEach(node=>node.addEventListener("click",loadBans));
   $("[data-action='check-ban']").addEventListener("click",()=>openPageForCommand("/server check"));
@@ -982,7 +1003,7 @@
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const {openDirectory} = await import("./cindro-directory.js");
+        const {openDirectory} = await import("./cindro-directory.js?v=parents-1");
         if (button !== directoryButton || access !== currentAccess) return;
         button.disabled = false;
         openDirectory({...access,dispatchOrigin:apiBase()},
@@ -1000,6 +1021,7 @@
     $(".cindro-bar nav").prepend(button);
   }
   function displayGate(access,errorMessage=""){
+    closeLogs();
     setDirectory(null);
     $("#siteEntryGate").hidden=true;$("#dashboardApp").hidden=true;$("#accessGate").hidden=false;
     $("#rememberLabel").hidden=Boolean(sessionToken);
@@ -1094,6 +1116,7 @@
       const guildId = picker.value;
       if (!guildId || guildId === activeGuildId) return;
       workspaceRequests.abort();
+      closeLogs();
       panel.clear();
       sessionRevision++; resetSession();
       workspaceRequests = new AbortController();
@@ -1201,6 +1224,7 @@
   $("#joinCodeInput").addEventListener("keydown",event=>{if(event.key==="Enter")$("#submitJoinCode").click();});
   $("#refreshAccess").addEventListener("click",()=>loadDashboardAccess());
   async function signOut(){
+    closeLogs();
     try {
       if(sessionToken) await callServer("logoutDashboard",sessionToken);
     } catch {

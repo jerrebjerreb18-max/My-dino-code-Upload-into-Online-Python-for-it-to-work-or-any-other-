@@ -42,8 +42,9 @@ export function openDirectory(access, api, openGuild) {
       <div class="cd-tabs">
         <button data-tab="server">${icon("servers")} Moderator dashboards <span></span></button>
         <button data-tab="department">${icon("departments")} Departments <span></span></button>
-        ${canRequest?'<button data-tab="request">Parent requests <span></span></button>':""}
+        ${canRequest?'<button data-tab="request">Official requests <span></span></button>':""}
         ${canRequest?'<button data-tab="member">Access requests <span></span></button>':""}
+        ${canRequest?'<button data-tab="setup">Unofficial <span></span></button>':""}
         <button class="cd-primary" id="cd-new"></button>
       </div>
       <div class="cd-tools">
@@ -96,7 +97,8 @@ export function openDirectory(access, api, openGuild) {
     if(tab==="request") return links.filter(l=>l.state!=="approved");
     const linked=links.filter(l=>l.incoming && l.state==="approved" && !l.outgoing)
       .map(l=>({...l,linked:true}));
-    return data.departments.concat(linked);
+    if(tab==="setup")return data.departments.filter(d=>!d.official);
+    return data.departments.filter(d=>d.official || access.localDemo).concat(linked);
   }
   const affiliation=row=>row.linked?row:data.links?.find(l=>l.outgoing && l.department===row.id);
   const belongs=(row,id)=>row.serverId===id || (!row.linked && data.links?.some(l=>
@@ -152,7 +154,7 @@ export function openDirectory(access, api, openGuild) {
   function applyRequests(rows){
     requests=rows;
     if(serverOnly)data.departments=rows.filter(r=>r.approved).map(r=>({
-      id:r.department,name:r.name,service:r.service,onDuty:r.onDuty,serverId:null
+      id:r.department,official:true,ranks:r.ranks,rules:r.rules,name:r.name,service:r.service,onDuty:r.onDuty,serverId:null
     }));
   }
   function list() {
@@ -182,7 +184,7 @@ export function openDirectory(access, api, openGuild) {
       return;
     }
     if(kind==="member"){
-      setStatus("Approval allows monitoring and department access. Moderation commands still require staff permissions.");
+      setStatus("Approval allows monitoring and access to official departments. Moderation commands still require staff permissions.");
       if(!rows.length)grid.innerHTML='<div class="cd-empty">No access requests found.</div>';
       for(const row of rows){
         const card=document.createElement("article");
@@ -203,7 +205,7 @@ export function openDirectory(access, api, openGuild) {
       }
       return;
     }
-    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. A link lists the department under the parent. Staff access and reports stay separate.":"");
+    setStatus(kind==="request"?"Verify the sender’s Discord server ID before accepting. Approval unlocks the department dashboard in its home server.":kind==="setup"?"Only managers see unofficial departments. Request server approval to unlock a dashboard.":kind==="department"?"Only server-approved departments appear here.":"");
     if(!rows.length) {
       const empty=document.createElement("div");
       empty.className="cd-empty";
@@ -211,9 +213,9 @@ export function openDirectory(access, api, openGuild) {
       const title=!manage && needServer?"No server workspace yet":term?"No matches":needServer?"Create your first server":"No departments here yet";
       const hint=serverOnly && !servers && !term?"Ask a manager for the department code and select its Discord server above.":!manage && !term?"Ask a server manager to set up your department.":term?"Try another name.":needServer?
         "Start with a Cindro workspace, then add departments. You can link Discord later.":
-        "Create a department now and request a parent server later.";
+        "Create a department and request official status from Unofficial.";
       empty.innerHTML=kind==="request" && !term?
-        "<h3>No open requests</h3><p>Share a server code from Servers, or choose Request parent on your department.</p>":
+        "<h3>No open requests</h3><p>Share a server code from Moderator dashboards or request official status from Unofficial.</p>":
         `${icon(servers?"servers":"departments")}<h3>${title}</h3><p>${hint}</p>`;
       grid.append(empty);
       return;
@@ -239,7 +241,7 @@ export function openDirectory(access, api, openGuild) {
         image.onload=()=>card.querySelector(".cd-initial").replaceChildren(image);
         image.src=imageUrl;
       }
-      if(manage && !servers && !row.linked && kind!=="request")card.querySelector("button").onclick=()=>edit(kind,row);
+      if(manage && !servers && !row.linked && kind!=="request")card.querySelector("button").onclick=()=>edit("department",row);
       else card.querySelector("button").remove();
       function action(label,fn,mark) {
         const button=document.createElement("button");
@@ -262,8 +264,15 @@ export function openDirectory(access, api, openGuild) {
         info.textContent=(services[row.service]?.name||"Department")+" · "+(row.state==="declined"?"Declined":incoming?"Incoming":"Sent")+" · Discord server "+
           (incoming?row.sourceGuild:row.parentGuild)+" · "+new Date(row.created).toLocaleDateString();
         card.querySelector(".cd-actions").before(info);
+        const details=document.createElement("details");
+        details.innerHTML="<summary>Ranks and rules</summary>";
+        const policy=document.createElement("p");
+        policy.style.whiteSpace="pre-wrap";
+        policy.textContent="Ranks\n"+(row.ranks||"None listed")+"\n\nRules\n"+(row.rules||"None listed");
+        details.append(policy);
+        info.after(details);
         if(incoming) {
-          action("Accept",()=>changeLink("accept",row),"departments");
+          action("Approve department",()=>changeLink("accept",row),"departments");
           action("Decline",()=>changeLink("decline",row),"close");
         }
         if(row.outgoing) action(row.state==="declined"?"Dismiss":"Cancel request",()=>changeLink("cancel",row),"close");
@@ -271,11 +280,11 @@ export function openDirectory(access, api, openGuild) {
         const label=document.createElement("div");
         label.className="cd-service";
         const parent=affiliation(row);
-        label.textContent=(services[row.service]?.name||"Department")+" · "+(row.linked?"Linked":row.onDuty?"On duty":"Off duty");
+        label.textContent=(services[row.service]?.name||"Department")+" · "+(kind==="setup"?"Unofficial":row.linked?"Official · Linked":row.onDuty?"Official · On duty":"Official · Off duty");
         if(row.onDuty)label.classList.add("cd-live");
         card.querySelector("h3").before(label);
-        if(!row.linked) action("Open dashboard",e=>showDuty(row,e.currentTarget),"arrow");
-        if(canRequest && !row.linked)action("Copy department code",async()=>{
+        if(kind==="department" && !row.linked) action("Open dashboard",e=>showDuty(row,e.currentTarget),"arrow");
+        if(canRequest && kind==="department" && !row.linked)action("Copy department code",async()=>{
           try{await navigator.clipboard.writeText(row.id);setStatus("Department code copied for "+row.name+".");}
           catch{setStatus("Department code for "+row.name+" · "+row.id);}
         },"departments");
@@ -285,7 +294,7 @@ export function openDirectory(access, api, openGuild) {
         if(canRequest) {
           if(parent?.state==="approved") action("Unlink",()=>changeLink("unlink",parent),"close");
           else if(parent?.state==="pending") action("Cancel request",()=>changeLink("cancel",parent),"close");
-          else action("Request parent",()=>requestParent(row),"servers");
+          else action("Request official status",()=>requestParent(row),"servers");
         }
       }
       grid.append(card);
@@ -299,7 +308,7 @@ export function openDirectory(access, api, openGuild) {
     const needsServer=!data.servers.length;
     add.hidden=!manage || kind==="server" || serverOnly;
     add.innerHTML=icon("add")+(kind==="server"?"New server":"New department");
-    add.onclick=()=>edit(kind,null,filter);
+    add.onclick=()=>edit("department",null,filter);
     if(kind==="request" || kind==="member"){
       add.textContent="Refresh requests";
       add.onclick=()=>load(kind);
@@ -315,13 +324,13 @@ export function openDirectory(access, api, openGuild) {
     showRequests();
     list();
   }
-  for(const tab of tabs) tab.onclick=()=>{if(!busy) ["request","member"].includes(tab.dataset.tab)?load(tab.dataset.tab):select(tab.dataset.tab);};
+  for(const tab of tabs) tab.onclick=()=>{if(!busy) ["department","setup","request","member"].includes(tab.dataset.tab)?load(tab.dataset.tab):select(tab.dataset.tab);};
   search.oninput=list;
   sort.onchange=list;
   parentFilter.onchange=()=>{filter=parentFilter.value;list();};
   async function changeLink(action,item,code) {
     if(busy)return;
-    if(action==="unlink" && !confirm("Unlink "+item.name+" from "+item.parent+"? The home department and its reports will remain."))return;
+    if(action==="unlink" && !confirm("Remove official status for "+item.name+"? Active shifts will end and membership requests and grants will be cleared. Reports will remain."))return;
     busy=true;
     const controls=[...dialog.querySelectorAll("button,input,select")];
     controls.forEach(node=>node.disabled=true);
@@ -330,8 +339,9 @@ export function openDirectory(access, api, openGuild) {
       if(!dialog.open)return;
       if(!editor.hidden)back();
       if(action==="accept")select("department",item.serverId);
+      else if(action==="unlink")await load("department");
       else select(kind,filter);
-      setStatus({accept:"Department linked. Staff permissions are unchanged.",decline:"Request declined.",request:"Request sent. Check Requests for the decision.",cancel:"Request removed.",unlink:"Department unlinked."}[action]);
+      setStatus({accept:"Department approved. Its home dashboard is unlocked.",decline:"Request declined.",request:"Request sent. Check Official requests for the decision.",cancel:"Request removed.",unlink:"Department unlinked."}[action]);
     } catch(error) {
       if(editor.hidden)setStatus(error.message);
       else find(".cd-editor [role=alert]").textContent=error.message;
@@ -344,10 +354,10 @@ export function openDirectory(access, api, openGuild) {
     find(".cd-body").hidden=true;
     editor.hidden=false;
     editor.innerHTML=`<form>
-      <h3>Request a parent server</h3>
+      <h3>Request official status</h3>
       <p>Ask a manager of the parent server to open My dashboards → Moderator dashboards → Copy server code.</p>
       <label>Server code<input name="code" required maxlength="40" autocomplete="off" placeholder="Paste server code"></label>
-      <p>Their managers will see <strong>${esc(item.name)}</strong>, its type, your workspace name and Discord server ID. Approval lists the department on their server. Your team, duty logs and permissions stay here.</p>
+      <p>Their managers will see <strong>${esc(item.name)}</strong>, its type, ranks, rules, workspace name and Discord server ID. Approval unlocks your dashboard. Your team, duty logs and permissions stay here.</p>
       <div role="alert"></div>
       <div class="cd-controls"><button type="button" class="cd-cancel">Cancel</button><button class="cd-primary">Send request</button></div>
     </form>`;
@@ -380,6 +390,10 @@ export function openDirectory(access, api, openGuild) {
         <button class="cd-shift-toggle" disabled>Go on duty</button>
       </div>
       <div role="alert"></div>
+      <details><summary>Ranks and rules</summary>
+        <p style="white-space:pre-wrap"><strong>Ranks</strong><br>${esc(dept.ranks||"None listed")}</p>
+        <p style="white-space:pre-wrap"><strong>Rules</strong><br>${esc(dept.rules||"None listed")}</p>
+      </details>
       <p class="cd-feedback" role="status"></p>
       <section class="cd-summary">
         <h3>Current shift</h3>
@@ -564,6 +578,8 @@ export function openDirectory(access, api, openGuild) {
       </select></label>
       <p>This workspace is shared with this Discord server’s authorized staff. Link it to enable the partner map and dispatch.</p>`:
       `<label>Home server (optional)<select name="parent"><option value="">Independent</option>${data.servers.map(s=>option(s.id,s.name)).join("")}</select></label>
+      <label>Ranks<textarea name="ranks" maxlength="1000" placeholder="One rank per line"></textarea></label>
+      <label>Rules<textarea name="rules" maxlength="1000" placeholder="Department rules"></textarea></label>
       <label>Department type<select name="service">${Object.entries(services).map(([id,s])=>option(id,s.name)).join("")}</select></label>`}
       <div role="alert"></div>
       <div class="cd-controls">
@@ -578,6 +594,8 @@ export function openDirectory(access, api, openGuild) {
     if(server) fields.guild.value=item?(item.guildId||""):(canLink?access.guildId:"");
     else fields.parent.value=item?item.serverId||"":preferred||data.servers.find(s=>s.guildId===access.guildId)?.id||"";
     if(!server){
+      fields.ranks.value=item?.ranks||"";
+      fields.rules.value=item?.rules||"";
       const service=fields.namedItem("service");
       service.value=item?.service || "general";
       let chosen=!!item;
@@ -596,8 +614,8 @@ export function openDirectory(access, api, openGuild) {
         data=await api(method,{kind:type,id:item?.id,...body});
         if(!dialog.open)return;
         back();
-        select(type,server?"":body.serverId||"");
-        setStatus(method==="DELETE"?"Removed from Cindro.":(server?"Server":"Department")+(item?" updated.":" created."));
+        select(server?"server":item?.official || access.localDemo?"department":"setup");
+        setStatus(method==="DELETE"?"Removed from Cindro.":!server && !item?"Department created. Request official status to unlock its dashboard.":(server?"Server":"Department")+(item?" updated.":" created."));
       } catch(error) {
         alert.textContent=error.message;
       } finally {
@@ -611,7 +629,7 @@ export function openDirectory(access, api, openGuild) {
       if(server) {
         if(fields.guild.value!==item?.guildId) body.guildId=fields.guild.value||null;
       }
-      else {body.serverId=fields.parent.value||null;body.service=fields.service.value;}
+      else {body.serverId=fields.parent.value||null;body.service=fields.service.value;body.ranks=fields.ranks.value.trim();body.rules=fields.rules.value.trim();}
       save(item?"PUT":"POST",body);
     };
     if(item) find(".cd-delete").onclick=()=>{
